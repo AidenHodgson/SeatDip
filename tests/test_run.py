@@ -419,8 +419,14 @@ def test_latest_check_per_route_and_trip_length():
 
 
 def test_migration_0006_on_old_schema():
-    import subprocess
-    old = subprocess.run(["git", "show", "HEAD:schema.sql"], capture_output=True, text=True, check=True).stdout
+    # The schema as it was before 0006: today's schema minus the two columns, the index and the view it added.
+    # (It used to come from `git show HEAD:schema.sql`, which stopped working once 0006 itself was committed.)
+    old = Path(__file__).parent.parent.joinpath("schema.sql").read_text()
+    old = old.replace("  fares TEXT NOT NULL,", "  fares TEXT NOT NULL", 1)
+    old = old.replace("  nights INTEGER,                  -- trip length of this check\n", "", 1)
+    old = old.split("  latest INTEGER NOT NULL DEFAULT 0 -- 1 on the newest", 1)
+    old = old[0] + old[1].split("\n", 1)[1]
+    old = old.split("CREATE INDEX IF NOT EXISTS idx_checks_latest", 1)[0]
     c = sqlite3.connect(":memory:")
     c.executescript(old)
     for i, (dest, ret, n) in enumerate([("LIS", "2027-01-13", 3), ("LIS", "2027-01-13", 3), ("LIS", "2027-01-15", 3), ("FCO", "2027-01-13", 1)]):
@@ -429,3 +435,76 @@ def test_migration_0006_on_old_schema():
     c.executescript(Path(__file__).parent.parent.joinpath("migrations/0006_latest_checks.sql").read_text())
     assert c.execute("SELECT group_concat(id || ':' || nights || ':' || latest) FROM checks").fetchone()[0] == "1:8:0,2:8:1,3:10:1,4:8:0"
     assert c.execute("SELECT COUNT(*) FROM price_rows_latest WHERE origin = 'ATL' AND checked_at >= datetime('now', '-1 day')").fetchone()[0] == 6
+
+
+def test_thin_check_keeps_previous_latest_and_route_stays_due(monkeypatch):
+    """Dec 4 to 6, 2026: Google throttling left checks with 1 to 8 fares that replaced full ones as today's prices."""
+    db = FakeD1()
+    db.execute("INSERT INTO users (name, email) VALUES ('Dad', 'dad@x.com')")
+    db.execute("INSERT INTO watches (user_id, origin, destination) VALUES (1, 'ATL', 'FCO')")
+    monkeypatch.setattr(main, "D1", lambda: db)
+    monkeypatch.setattr(main.mailer, "send", lambda *a: None)
+    monkeypatch.setenv("RADAR", "0")
+    monkeypatch.setenv("EXTRAS", "0")
+    monkeypatch.setenv("FORCE_CHECK", "1")
+    monkeypatch.setattr(main, "PriceChecker", lambda: FakeChecker(880, typical=900))
+    main.run()
+    full = db.query("SELECT id, latest, json_array_length(fares) AS n FROM checks")
+    assert len(full) == 1 and full[0]["latest"] == 1 and full[0]["n"] > 3
+    db.execute("DELETE FROM route_state")  # make the route due again
+
+    class Spotty(FakeChecker):
+        calls = 0
+
+        def check(self, *a):
+            self.calls += 1
+            return FakeChecker.check(self) if self.calls == 1 else None  # only the first date priced
+
+    monkeypatch.setattr(main, "PriceChecker", lambda: Spotty(700, typical=900))
+    main.run()
+    rows = db.query("SELECT latest, json_array_length(fares) AS n FROM checks ORDER BY id")
+    assert [(r["latest"], r["n"]) for r in rows] == [(1, full[0]["n"]), (0, 1)]  # saved, but not today's price
+    assert db.query("SELECT COUNT(*) AS n FROM route_state")[0]["n"] == 0  # still due for a re-check
+
+
+def test_throttled_run_stops_early(monkeypatch):
+    db = FakeD1()
+    db.execute("INSERT INTO users (name, email) VALUES ('Dad', 'dad@x.com')")
+    for d in ("FCO", "LHR", "CDG", "LIS"):
+        db.execute("INSERT INTO watches (user_id, origin, destination) VALUES (1, 'ATL', ?)", [d])
+    monkeypatch.setattr(main, "D1", lambda: db)
+    monkeypatch.setattr(main.mailer, "send", lambda *a: None)
+    monkeypatch.setenv("RADAR", "0")
+    monkeypatch.setenv("EXTRAS", "0")
+
+    class Refused:
+        throttled = 0
+        calls = 0
+
+        def check(self, *a):  # every search refused with HTTP 429, as PriceChecker counts it
+            self.calls += 1
+            self.throttled += 1
+
+    checker = Refused()
+    monkeypatch.setattr(main, "PriceChecker", lambda: checker)
+    main.run()
+    assert checker.calls == main.THROTTLE_STOP  # gave up instead of trying every date of every route
+    assert db.query("SELECT COUNT(*) AS n FROM checks")[0]["n"] == 0
+
+
+def test_price_checker_counts_429s_and_stops(monkeypatch):
+    from datetime import date
+    from flightwatch import search
+    calls = []
+
+    def refuse(client, url):
+        calls.append(url)
+        raise RuntimeError("Google Flights returned an error response (HTTP 429).")
+
+    monkeypatch.setattr(search, "fetch_payload", refuse)
+    monkeypatch.setattr(search.time, "sleep", lambda s: None)
+    pc = search.PriceChecker(pause=None)
+    pc.stop_after = 2
+    for _ in range(4):
+        assert pc.check("ATL", "FCO", "ECONOMY", date(2027, 3, 1), 7) is None
+    assert pc.throttled == 2 and len(calls) == 6  # 3 tries for each of 2 dates, then no more requests

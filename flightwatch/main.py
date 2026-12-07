@@ -25,6 +25,14 @@ MIN_HOURS_BETWEEN = 3     # don't fully re-check a route more often than this un
 # D1's free plan allows 100,000 rows written a day for the whole Cloudflare account (Basecamp shares it).
 # The checker stops for the day once it has written this many, leaving the rest for the site and Basecamp.
 WRITE_BUDGET = int(os.environ.get("WRITE_BUDGET") or 60000)
+# Google sometimes answers "too many requests" (HTTP 429) for an hour or two. Each refused date costs about a
+# minute of waiting, so a throttled run used to grind on for 2 to 3 hours, return 1 to 8 fares per route instead
+# of about 18, and block the next hourly runs (Dec 4 to 6, 2026). Now the run stops once this many dates in a row
+# are refused; the next hourly run tries again.
+THROTTLE_STOP = 4
+# A full check that came back with fewer than this share of its planned dates is saved for history but doesn't
+# become the route's `latest` check (today's prices), and the route stays due so the next run re-checks it.
+COMPLETE_SHARE = 0.6
 SEARCH_PAUSE = (0.4, 1.0) # seconds between Google searches, randomized, to keep a gentle pace
 
 
@@ -267,6 +275,7 @@ def run(test=False, dry_run=False):
                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
 
     checker = PriceChecker()
+    checker.stop_after = THROTTLE_STOP
     every = int(os.environ.get("SAMPLE_EVERY_DAYS") or 10)
     watches = load_watches(db)
     if not watches:
@@ -331,6 +340,9 @@ def run(test=False, dry_run=False):
             log.warning("Write budget reached (%d rows today). Stopping checks until midnight UTC.",
                         used + db.rows_written)
             break
+        if getattr(checker, "throttled", 0) >= THROTTLE_STOP:
+            log.warning("Google is refusing searches (HTTP 429). Stopping this run; the next one will try again.")
+            break
         months = max(w["months_ahead"] for w in ws)
         history, days_seen = route_history(db, origin, dest, cabin)
         normal = deals.baseline(history, days_seen)
@@ -342,6 +354,8 @@ def run(test=False, dry_run=False):
         school_keys = {w.get("user_school") for w in ws if w.get("user_school")}
         plan += [x for x in schools.break_departures(school_keys, months, nights) if x not in plan]
         for depart, n in plan:
+            if getattr(checker, "throttled", 0) >= THROTTLE_STOP:
+                break
             r = checker.check(origin, dest, cabin, depart, n)
             if r is None:
                 continue
@@ -358,17 +372,22 @@ def run(test=False, dry_run=False):
                                      opts[0]["stops"] if opts else None, per_airline))
         # The whole check is one row (about 5 rows written with its indexes, whatever the number of
         # dates). D1's free plan allows 100,000 rows written a day for the account; see checks.py.
-        checks.save(db, origin, dest, cabin, fares, full=True)
+        complete = len(fares) >= COMPLETE_SHARE * len(plan)
+        checks.save(db, origin, dest, cabin, fares, full=complete)
         save_trend(db, origin, dest, cabin, results)
         try:
             extras.log_deals(db, origin, dest, cabin, results)
         except Exception as e:
             log.warning("deal log failed for %s-%s: %s", origin, dest, e)
-        db.execute(
-            """INSERT INTO route_state (origin, destination, cabin, last_full, last_reason) VALUES (?, ?, ?, datetime('now'), ?)
-               ON CONFLICT(origin, destination, cabin) DO UPDATE SET last_full = excluded.last_full, last_reason = excluded.last_reason""",
-            [origin, dest, cabin, reasons.get((origin, dest, cabin, nights), "scheduled")],
-        )
+        if complete:
+            db.execute(
+                """INSERT INTO route_state (origin, destination, cabin, last_full, last_reason) VALUES (?, ?, ?, datetime('now'), ?)
+                   ON CONFLICT(origin, destination, cabin) DO UPDATE SET last_full = excluded.last_full, last_reason = excluded.last_reason""",
+                [origin, dest, cabin, reasons.get((origin, dest, cabin, nights), "scheduled")],
+            )
+        else:
+            log.warning("%s-%s %s %sn: only %d of %d dates priced, keeping the previous full check as today's prices",
+                        origin, dest, cabin, nights, len(fares), len(plan))
         log.info("%s-%s %s %sn: %d prices, own normal=%s", origin, dest, cabin, nights, len(results), normal)
         if not results:
             continue

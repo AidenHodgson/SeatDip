@@ -169,5 +169,9 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
 - GitHub's scheduled crons run late or skip, so anything time-sensitive is started by the Worker cron or
   uses several cron times plus once-per-day logic in the script (see `digest.yml`).
 - `fli` scrapes Google Flights. If Google changes, checks fail until `fli` updates.
+- Google sometimes throttles the checker (HTTP 429, "search failed ... 429" in the run log) for an hour or two,
+  mostly overnight ET. The run stops after `THROTTLE_STOP` refused dates in a row, and a check that priced under
+  `COMPLETE_SHARE` (60%) of its dates is saved with `latest = 0` and leaves the route due, so a thin check never
+  replaces a full one as today's prices (Dec 4 to 6, 2026 it did, and slow throttled runs blocked the next ones).
 - Explore radar prices run 30 to 45% low; they only flag routes and are never shown or emailed.
 - The app needs `legacy-peer-deps` (`app/.npmrc`) for Expo's react-dom peer mismatch.
