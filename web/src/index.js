@@ -89,6 +89,12 @@ async function site(request, env, ctx) {
     return res;
   } catch (e) {
     console.error(e);
+    // Database trouble (like D1's daily read limit) is temporary: answer 503 with Retry-After, which tells
+    // Google to come back later instead of treating pages as broken and dropping them from search.
+    if (/D1_|SQLITE|row read limit|exceeded/i.test(String(e?.message || e))) {
+      return page("Back soon: Seatdip", `<h1>Seatdip is catching its breath</h1><p class="lede">Fares can't load for a little while. Try again later today.</p>`,
+        { status: 503, headers: { "retry-after": "3600" } });
+    }
     return page("Something went wrong", `<h1>Something went wrong</h1><p class="lede">Try again in a minute.</p>`, { status: 500 });
   }
 }
