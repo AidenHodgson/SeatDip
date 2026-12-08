@@ -13,6 +13,7 @@
 //   /api/v1/...                    JSON for the phone app (api.js)
 //   /mcp /authorize /oauth/*       the Seatdip connector for Claude (mcp.js, oauth.js; setup in docs/CONNECTOR.md)
 
+import { asMarkdown, connectorCard, llmsTxt, robotsTxt, sitemapXml, wantsMarkdown } from "./agents.js";
 import { bestPerRoute, fareCard, latestRows, sortFares } from "./board.js";
 import {
   AIRLINES, AIRLINE_CODES, AIRPORTS, CABINS, CABIN_NAMES, CITY, DEFAULT_ORIGIN, DEFAULT_ROUTES,
@@ -72,7 +73,19 @@ export default {
 
 async function site(request, env, ctx) {
   try {
-    return await route(request, env, ctx);
+    const url = new URL(request.url);
+    const get = request.method === "GET" || request.method === "HEAD";
+    if (get && wantsMarkdown(request, url)) {
+      url.searchParams.delete("format");
+      return await asMarkdown(await route(request, env, ctx), `https://seatdip.com${url.pathname}${url.search}`);
+    }
+    const res = await route(request, env, ctx);
+    // Point agents at the Markdown copy of each page (see agents.js).
+    if (get && (res.headers.get("content-type") || "").includes("text/html") && !url.pathname.startsWith("/u/")) {
+      const md = new URL(url); md.searchParams.set("format", "md");
+      try { res.headers.append("link", `<${md.pathname}${md.search}>; rel="alternate"; type="text/markdown"`); } catch {}
+    }
+    return res;
   } catch (e) {
     console.error(e);
     return page("Something went wrong", `<h1>Something went wrong</h1><p class="lede">Try again in a minute.</p>`, { status: 500 });
@@ -87,7 +100,11 @@ async function route(request, env, ctx) {
   if (parts[0] === "favicon.svg" || parts[0] === "favicon.ico") {
     return new Response(FAVICON, { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" } });
   }
-  if (parts[0] === "robots.txt") return new Response("User-agent: *\nDisallow: /u/\nDisallow: /admin/\nDisallow: /api/\nDisallow: /authorize\n", { headers: { "content-type": "text/plain" } });
+  if (parts[0] === "robots.txt") return robotsTxt();
+  if (parts[0] === "llms.txt" && method === "GET") return llmsTxt(env);
+  if (parts[0] === "sitemap.xml" && method === "GET") return sitemapXml(env);
+  if (parts[0] === ".well-known" && method === "GET" &&
+      (parts[1] === "mcp.json" || (parts[1] === "mcp" && parts[2] === "server-card.json"))) return connectorCard();
   setChatOn(chatEnabled(env));
   if (parts[0] === "api" && parts[1] === "v1") return api(request, env, ctx, parts);
 

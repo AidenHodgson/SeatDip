@@ -129,6 +129,21 @@ about 40 more. Dec 4 results are in the planner doc ("Europe price coverage"): l
 Renfe, RegioJet, Leo Express, MÁV, Snälltåget, European Sleeper and FlixBus; blocked: DB, ÖBB, SNCF, Eurostar's
 booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar Bus.
 
+## AI assistants and crawlers (`web/src/agents.js`, Dec 8, 2026)
+
+- `/llms.txt`: plain-text intro for AI assistants (what Seatdip is, how a sale is decided, key pages, current sales,
+  routes, the connector, how to credit us). `/sitemap.xml` lists every route, airport and destination page.
+  `robots.txt` allows everything public and sends `Content-Signal: search=yes, ai-input=yes` (training left unsaid).
+- Every page has a Markdown copy: `Accept: text/markdown` (ahead of text/html) or `?format=md`. HTML pages send a
+  `Link: rel="alternate" type="text/markdown"` header. The converter is regex-based: links with a `class` become list
+  items, calendar grids keep only priced days.
+- Route pages lead with one dated sentence ("As of December 8, 2026, the cheapest Atlanta to Lisbon round trip
+  Seatdip found is $533...", `summaryLine`), also the meta description, plus JSON-LD (WebPage, Trip with an
+  AggregateOffer, BreadcrumbList) and a canonical link. Not added when an `?airline=` filter is on.
+- Connector discovery: `/.well-known/mcp.json` and `/.well-known/mcp/server-card.json` (from `CONNECTOR` in mcp.js).
+- Who visits: Cloudflare dashboard > seatdip.com > AI Crawl Control (AI bots by name) and Analytics > Visitors.
+  The `traffic.yml` Action does the same breakdown but needs Zone Analytics Read on `CF_API_TOKEN`.
+
 ## Secrets (names only)
 
 - Worker (`npx wrangler secret put NAME` in `web/`, or Cloudflare > Workers & Pages > seatdip > Settings >

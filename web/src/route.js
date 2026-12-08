@@ -52,6 +52,7 @@ export async function routePage(env, url, origin, dest, me = null, ctx = null) {
   const series = trendRow ? JSON.parse(trendRow.series || "[]") : [];
   const v = verdict(series, trendRow && cheapest ? fares.find((f) => f.depart === trendRow.depart_date)?.price ?? cheapest.price : cheapest?.price);
   const from = CITY[origin] || origin, to = CITY[dest] || dest;
+  const summary = cheapest ? summaryLine({ from, to, f: cheapest, checkedAt: last.t, airline }) : "";
   const call = best ? bookOrWait({ depart: best.depart, destination: dest, origin, sale: best.sale, trend: v }) : null;
   const cost = best ? trueCost(best) : null;
   const beNote = best ? basicEconomyNote(best) : "";
@@ -69,6 +70,7 @@ export async function routePage(env, url, origin, dest, me = null, ctx = null) {
     <a class="small" href="/fares">&lsaquo; All routes</a>
     <h1 style="margin-top:8px">${esc(from)} to ${esc(to)}</h1>
     <div class="stat"><span>Round trip, economy</span><span>Checked ${ago(last.t)}</span><span>${fares.length} departure dates</span></div>
+    ${summary ? `<p class="lede summary">${esc(summary)}</p>` : ""}
     ${airlineSelect}
     ${best ? `
     <div class="card hero-fare">
@@ -116,7 +118,9 @@ export async function routePage(env, url, origin, dest, me = null, ctx = null) {
     </div>`}
     <p class="muted small" style="margin-top:18px"><a href="/from/${origin}">More from ${esc(from)}</a> &middot; <a href="/to/${dest}">More to ${esc(to)}</a> &middot; <a href="/calendar?from=${origin}">Calendar</a></p>
     ${SHARE_SCRIPT}`;
-  return page(`${from} to ${to}: Seatdip`, body, { me, active: "fares", description: `Round-trip fares from ${from} to ${to}: today's best deal, 60-day price history and every date.` });
+  return page(`${from} to ${to}: Seatdip`, body, { me, active: "fares",
+    description: summary || `Round-trip fares from ${from} to ${to}: today's best deal, 60-day price history and every date.`,
+    head: airline ? "" : routeJsonLd({ origin, dest, from, to, fares, cheapest, checkedAt: last.t, summary }) });
 }
 
 function who(f) {
@@ -167,4 +171,67 @@ function chart(series, best) {
     <text x="${L}" y="${H - 6}" class="lbl">${fmt(series[0][0])}</text>
     <text x="${W - R}" y="${H - 6}" text-anchor="end" class="lbl">${fmt(series[lastI][0])} &middot; ${money(series[lastI][1])}</text>
   </svg>`;
+}
+
+// ---------- for search engines and AI assistants ----------
+
+const longDate = (t) => new Date(isoTime(t)).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+const isoTime = (t) => (t.length === 10 ? `${t}T12:00:00` : t.includes("T") ? t : t.replace(" ", "T")) + (/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? "" : "Z");
+
+// One plain, dated sentence that answers "how much is X to Y right now?" so an assistant can quote it
+// and credit the page. Also used as the meta description.
+export function summaryLine({ from, to, f, checkedAt, airline }) {
+  const on = airline ? ` on ${airlineName(airline)}` : "";
+  const how = f.carrier.length ? ` (${who(f)})` : "";
+  let s = `As of ${longDate(checkedAt)}, the cheapest ${from} to ${to} round trip${on} Seatdip found is ${money(f.price)}, ` +
+    `leaving ${longDate(f.depart)} and returning ${longDate(f.ret)}${how}.`;
+  if (f.typical) {
+    s += f.pct > 0
+      ? ` Google's typical price for that trip is ${money(f.typical)}, so it's ${f.pct}% under usual${f.sale ? " and a real sale" : ""}.`
+      : ` Google's typical price for that trip is ${money(f.typical)}, so it's about the usual price.`;
+  }
+  return s;
+}
+
+function routeJsonLd({ origin, dest, from, to, fares, cheapest, checkedAt, summary }) {
+  if (!cheapest) return "";
+  const url = `https://seatdip.com/r/${origin}-${dest}`;
+  const prices = fares.map((f) => f.price);
+  const data = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage", "@id": url, url, name: `${from} to ${to} round-trip fares`, description: summary,
+        dateModified: isoTime(checkedAt), inLanguage: "en-US",
+        isPartOf: { "@type": "WebSite", name: "Seatdip", url: "https://seatdip.com" },
+        publisher: { "@type": "Organization", name: "Seatdip", url: "https://seatdip.com", logo: "https://seatdip.com/icon-512.png" },
+        mainEntity: { "@id": `${url}#trip` },
+        breadcrumb: { "@id": `${url}#crumbs` },
+      },
+      {
+        "@type": "Trip", "@id": `${url}#trip`, name: `${from} to ${to} round trip`,
+        itinerary: [
+          { "@type": "Airport", iataCode: origin, name: from },
+          { "@type": "Airport", iataCode: dest, name: to },
+        ],
+        offers: {
+          "@type": "AggregateOffer", priceCurrency: "USD", lowPrice: Math.min(...prices), highPrice: Math.max(...prices), offerCount: fares.length,
+          offers: [{
+            "@type": "Offer", price: cheapest.price, priceCurrency: "USD", validFrom: isoTime(checkedAt),
+            description: `Economy round trip, ${cheapest.depart} to ${cheapest.ret}${cheapest.carrier.length ? `, ${cheapest.carrier.map(airlineName).join(" + ")}` : ""}`,
+            url: flightsUrl(origin, dest, cheapest.depart, cheapest.ret),
+          }],
+        },
+      },
+      {
+        "@type": "BreadcrumbList", "@id": `${url}#crumbs`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Seatdip", item: "https://seatdip.com/" },
+          { "@type": "ListItem", position: 2, name: "All fares", item: "https://seatdip.com/deals" },
+          { "@type": "ListItem", position: 3, name: `${from} to ${to}`, item: url },
+        ],
+      },
+    ],
+  };
+  return `<link rel="canonical" href="${url}"><script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
 }

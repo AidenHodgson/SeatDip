@@ -90,7 +90,7 @@ a.addEventListener("click",function(e){var t=e.target;if(t===a||t.closest("[data
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&a.classList.contains("show"))done()});
 setTimeout(function(){a.classList.add("show")},1200)})();</script>`;
 
-export function page(title, body, { status = 200, wide = false, me = null, active = "", headers = {}, description = "", bare = false, fit = false } = {}) {
+export function page(title, body, { status = 200, wide = false, me = null, active = "", headers = {}, description = "", bare = false, fit = false, head = "" } = {}) {
   const items = navItems(me);
   const on = active === "you" ? "you-home" : active === "you-fares" ? "deals" : active;
   const more = [["fares", "/fares", "All fares"], ["anywhere", "/anywhere", "Anywhere on a budget"], ["breaks", "/breaks", "School breaks"], ["archive", "/archive", "Deal archive"],
@@ -109,9 +109,10 @@ export function page(title, body, { status = 200, wide = false, me = null, activ
 <meta name="theme-color" content="#0b1218">
 ${description ? `<meta name="description" content="${esc(description)}"><meta property="og:description" content="${esc(description)}">` : ""}
 <meta property="og:title" content="${esc(title)}"><meta property="og:site_name" content="Seatdip">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="Seatdip for AI assistants"><link rel="alternate" type="application/json" href="/.well-known/mcp.json" title="Seatdip MCP server">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
-<title>${esc(title)}</title><style>${CSS}</style></head>
+<title>${esc(title)}</title><style>${CSS}</style>${head}</head>
 <body><div class="app${bare ? " bare" : ""}${fit ? " fit" : ""}">
 ${bare ? "" : `<nav class="side glass" aria-label="Main">${logoAt("s")}
   <div class="navscroll"><div class="navlist">${items.map(link).join("")}</div>

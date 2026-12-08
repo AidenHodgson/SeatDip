@@ -468,3 +468,10 @@ export async function handleMcp(req, env, ctx) {
 
 // Exported for tests
 export const TOOL_NAMES = tools.map((t) => t.name);
+// Public summary of the connector for discovery files (/.well-known/mcp.json, /llms.txt).
+export const CONNECTOR = {
+  ...SERVER_INFO,
+  description: "Free flight sale alerts. Look up current round-trip fares, typical prices and cheapest dates on the routes Seatdip checks, and manage your own watched routes.",
+  instructions: INSTRUCTIONS,
+  tools: tools.map((t) => ({ name: t.name, title: t.title, description: t.description, readOnly: !!t.readOnly })),
+};
