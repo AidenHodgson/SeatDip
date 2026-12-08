@@ -141,6 +141,11 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
   Seatdip found is $533...", `summaryLine`), also the meta description, plus JSON-LD (WebPage, Trip with an
   AggregateOffer, BreadcrumbList) and a canonical link. Not added when an `?airline=` filter is on.
 - Connector discovery: `/.well-known/mcp.json` and `/.well-known/mcp/server-card.json` (from `CONNECTOR` in mcp.js).
+- SEO (Dec 8, 2026): Google Search Console is verified for the domain (TXT record in Cloudflare DNS, keep it) and
+  has the sitemap. Every public HTML page gets a canonical link and og:url without query strings (`withCanonical`
+  in index.js, HTMLRewriter); pages that set their own canonical keep it. Titles lead with the search ("Cheap
+  Flights Atlanta to Lisbon from $612 | Seatdip"). Database errors answer 503 with Retry-After so Google waits
+  instead of dropping pages. Roadmap: https://claude.ai/artifact/3hfVHWaGkforxJM7xKbRNB
 - Who visits: Cloudflare dashboard > seatdip.com > AI Crawl Control (AI bots by name) and Analytics > Visitors.
   The `traffic.yml` Action does the same breakdown but needs Zone Analytics Read on `CF_API_TOKEN`.
 
