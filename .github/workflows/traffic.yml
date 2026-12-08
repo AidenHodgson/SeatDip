@@ -1,0 +1,29 @@
+name: Traffic
+
+# Manual: who visits seatdip.com (bots by name vs people), from Cloudflare analytics.
+on:
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: "How many hours back (max about 72 on the free plan)"
+        type: string
+        default: "24"
+
+permissions:
+  contents: read
+
+jobs:
+  traffic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Query Cloudflare analytics
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          HOURS: ${{ inputs.hours }}
+        run: python tools/traffic.py
