@@ -302,3 +302,9 @@ SELECT c.id * 1000 + f.key AS id, c.id AS check_id, c.origin, c.destination, c.c
        f.value ->> 6 AS airline, f.value ->> 7 AS stops, f.value ->> 8 AS airline_prices
 FROM checks c INDEXED BY idx_checks_latest, json_each(c.fares) f
 WHERE c.latest = 1;
+CREATE TABLE IF NOT EXISTS snapshots (
+  key TEXT PRIMARY KEY,
+  ver TEXT NOT NULL,
+  data TEXT NOT NULL,
+  saved_at TEXT NOT NULL
+) WITHOUT ROWID;

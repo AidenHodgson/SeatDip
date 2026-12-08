@@ -1,7 +1,8 @@
 // Route page: 60-day price chart, book-or-wait, and every date checked.
 import { fareFor, flightsUrl } from "./board.js";
 import { AIRLINES, AIRLINE_CODES, CITY, airlineName } from "./data.js";
-import { routeCalendar } from "./calendar.js";
+import { routeCalendar, routeCalendarRows } from "./calendar.js";
+import { saved, utcDay } from "./cache.js";
 import { basicEconomyNote, bookOrWait, trueCost } from "./cost.js";
 import { SHARE_SCRIPT, shareButton } from "./share.js";
 import { nightlyStay } from "./stays.js";
@@ -22,23 +23,28 @@ export async function routePage(env, url, origin, dest, me = null, ctx = null) {
   if (!last?.t) {
     return page("Route not found", `<h1>No fares yet</h1><p class="lede">Seatdip isn't checking ${esc(origin)} to ${esc(dest)} yet. <a href="/fares">See all routes</a>.</p>`, { status: 404, me });
   }
-  // Newest saved fare for each departure date over the last day of checks, for the trip length
-  // of the latest check (one row read per check; see checks.js).
-  const { results: recentChecks } = await env.DB.prepare(
-    `SELECT id, origin, destination, cabin, checked_at, fares FROM checks INDEXED BY idx_checks_route
-     WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime(?, '-24 hours') ORDER BY id`
-  ).bind(origin, dest, cabin, last.t).all();
+  // Everything else this page reads from the database is saved once per new check of this route (and
+  // once a day for the date-based parts), so repeat views cost 1 or 2 rows read instead of about 2,400.
+  const data = await saved(env, `route:${origin}-${dest}:${cabin}`, `${utcDay()}|${last.t}`, async () => {
+    // Newest saved fare for each departure date over the last day of checks (one row read per check; see checks.js).
+    const { results: recentChecks } = await env.DB.prepare(
+      `SELECT id, origin, destination, cabin, checked_at, fares FROM checks INDEXED BY idx_checks_route
+       WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime(?, '-24 hours') ORDER BY id`
+    ).bind(origin, dest, cabin, last.t).all();
+    const trendRow = await env.DB.prepare(
+      "SELECT * FROM route_trends WHERE origin = ? AND destination = ? AND cabin = ?"
+    ).bind(origin, dest, cabin).first();
+    const { results: daily } = await env.DB.prepare(
+      `SELECT date(checked_at) AS day, MIN(low) AS low FROM checks INDEXED BY idx_checks_route
+       WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime('now', '-60 days')
+       GROUP BY day ORDER BY day`
+    ).bind(origin, dest, cabin).all();
+    const calRows = await routeCalendarRows(env, origin, dest, cabin);
+    return { recentChecks, trendRow, daily, calRows };
+  });
+  const { recentChecks, trendRow, daily } = data;
   const rows = latestPerFare(unpackChecks(recentChecks).filter((r) => nightsOf(r) === last.nights))
     .sort((a, b) => a.depart_date.localeCompare(b.depart_date));
-  const trendRow = await env.DB.prepare(
-    "SELECT * FROM route_trends WHERE origin = ? AND destination = ? AND cabin = ?"
-  ).bind(origin, dest, cabin).first();
-  const { results: daily } = await env.DB.prepare(
-    `SELECT date(checked_at) AS day, MIN(low) AS low FROM checks INDEXED BY idx_checks_route
-     WHERE origin = ? AND destination = ? AND cabin = ? AND checked_at >= datetime('now', '-60 days')
-     GROUP BY day ORDER BY day`
-  ).bind(origin, dest, cabin).all();
-
   const fares = rows.map((r) => fareFor(r, airline ? [airline] : [])).filter(Boolean);
   const best = [...fares].sort((a, b) => (b.pct ?? -999) - (a.pct ?? -999) || a.price - b.price)[0];
   const cheapest = [...fares].sort((a, b) => a.price - b.price)[0];
@@ -49,7 +55,7 @@ export async function routePage(env, url, origin, dest, me = null, ctx = null) {
   const call = best ? bookOrWait({ depart: best.depart, destination: dest, origin, sale: best.sale, trend: v }) : null;
   const cost = best ? trueCost(best) : null;
   const beNote = best ? basicEconomyNote(best) : "";
-  const cal = await routeCalendar(env, origin, dest, cabin);
+  const cal = routeCalendar(origin, dest, data.calRows);
   const stay = best ? await nightlyStay(env, ctx, dest, best.depart, best.ret) : null;
   const nights = best ? Math.round((new Date(best.ret) - new Date(best.depart)) / 86400000) : 0;
 

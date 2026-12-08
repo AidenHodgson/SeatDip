@@ -144,8 +144,11 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
 
 - **D1's free plan allows 5 million rows read a day for the whole Cloudflare account** (Basecamp's database
   shares it). Going over blocks every read until midnight UTC; it happened Dec 1, 2026. The board
-  (`latestRows`) is cached in KV `CACHE_KV`; other heavy page queries go through `cachedAll` in
-  `web/src/cache.js`. Check a new query's cost with the D1 tool's `meta.rows_read`.
+  (`latestRows`) is cached in KV `CACHE_KV`. Every other heavy page query goes through `saved`/`savedAll` in
+  `web/src/cache.js`: the result is saved as one row in `snapshots` (migrations/0007) and reused until its
+  version changes (`"day"` for history stats, `"prices"` for today's prices, the route's newest check time for
+  route pages). Don't add a page query that reads more than a few rows per view without it. On Dec 8, 2026
+  uncached route pages and history stats read about 3.3 million rows a day, mostly for Googlebot. Check a new query's cost with the D1 tool's `meta.rows_read`.
 - **Today's prices come from `price_rows_latest`** (only the newest full check of each route and trip length,
   `checks.latest = 1`, migrations/0006). Reading every check from the last 2 or 3 days with `price_rows_origin`
   read about 27,000 rows per query from ATL and used up the 5 million daily reads by 8am ET on Dec 4, 2026.

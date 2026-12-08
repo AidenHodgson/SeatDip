@@ -7,7 +7,7 @@ import { flightsUrl } from "./board.js";
 import { CITY, DEFAULT_ORIGIN, REGIONS, SIGNUP_ORIGINS, airlineName, regionOf } from "./data.js";
 import { ago, esc, money, niceDate, page } from "./ui.js";
 import { shareButton, SHARE_SCRIPT } from "./share.js";
-import { cachedAll } from "./cache.js";
+import { savedAll } from "./cache.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const monthOf = (m) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
@@ -57,12 +57,16 @@ export async function anywherePage(env, url, me) {
   const origin = /^[A-Z]{3}$/.test(fromQ) ? fromQ : DEFAULT_ORIGIN;
   const max = Math.min(5000, Math.max(50, parseInt(url.searchParams.get("max"), 10) || 600));
   const region = url.searchParams.get("region") || "any";
-  const when = url.searchParams.get("when") || "";  // YYYY-MM or ""
-  const { results } = await cachedAll(`anywhere:${origin}:${max}:${when}`, 900, env.DB.prepare(
+  const whenQ = url.searchParams.get("when") || "";  // YYYY-MM or ""
+  const when = /^\d{4}-\d{2}$/.test(whenQ) ? whenQ : "";
+  // Saved once per origin and month for every price up to $5,000; the budget is applied below, so
+  // each budget someone tries doesn't become its own saved copy.
+  const { results: all } = await savedAll(env, `anywhere:${origin}:${when}`, "prices", env.DB.prepare(
     `SELECT destination, depart_date, return_date, MIN(price) AS price, typical, range_low, airline FROM price_rows_latest
-     WHERE origin = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-2 days') AND depart_date >= date('now') AND price <= ?
+     WHERE origin = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-2 days') AND depart_date >= date('now') AND price <= 5000
        ${when ? "AND substr(depart_date, 1, 7) = ?" : ""}
-     GROUP BY destination ORDER BY price`).bind(...[origin, max, when].filter((x) => x !== "")));
+     GROUP BY destination ORDER BY price`).bind(...[origin, when].filter((x) => x !== "")));
+  const results = all.filter((r) => r.price <= max);
   const list = results.filter((r) => region === "any" || regionOf(r.destination) === region);
   const months = Array.from({ length: 9 }, (_, i) => { const d = new Date(); d.setUTCDate(15); d.setUTCMonth(d.getUTCMonth() + i); return d.toISOString().slice(0, 7); });
   const body = `
@@ -98,13 +102,13 @@ export async function trendsPage(env, url, me) {
   const fromQ = (url.searchParams.get("from") || "").toUpperCase();
   const origin = /^[A-Z]{3}$/.test(fromQ) ? fromQ : DEFAULT_ORIGIN;
   const [{ results: byMonth }, { results: moves }, { results: cheap }] = await Promise.all([
-    cachedAll(`from-months:${origin}`, 3600, env.DB.prepare(`SELECT destination, substr(depart_date, 1, 7) AS m, MIN(price) AS low FROM price_rows_origin
+    savedAll(env, `from-months:${origin}`, "day", env.DB.prepare(`SELECT destination, substr(depart_date, 1, 7) AS m, MIN(price) AS low FROM price_rows_origin
       WHERE origin = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-30 days') GROUP BY destination, m`).bind(origin)),
-    cachedAll(`trends-moves:${origin}`, 3600, env.DB.prepare(`SELECT destination,
+    savedAll(env, `trends-moves:${origin}`, "day", env.DB.prepare(`SELECT destination,
         MIN(CASE WHEN checked_at >= datetime('now', '-3 days') THEN price END) AS now_low,
         MIN(CASE WHEN checked_at < datetime('now', '-3 days') AND checked_at >= datetime('now', '-14 days') THEN price END) AS was_low
       FROM price_rows_origin WHERE origin = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-14 days') GROUP BY destination`).bind(origin)),
-    cachedAll(`trends-cheap:${origin}`, 900, env.DB.prepare(`SELECT destination, MIN(price) AS low, typical FROM price_rows_latest WHERE origin = ? AND cabin = 'ECONOMY'
+    savedAll(env, `trends-cheap:${origin}`, "prices", env.DB.prepare(`SELECT destination, MIN(price) AS low, typical FROM price_rows_latest WHERE origin = ? AND cabin = 'ECONOMY'
       AND checked_at >= datetime('now', '-2 days') GROUP BY destination ORDER BY (typical - MIN(price)) * 1.0 / typical DESC LIMIT 6`).bind(origin)),
   ]);
   const regionMonths = {};

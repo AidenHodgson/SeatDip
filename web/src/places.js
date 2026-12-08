@@ -4,7 +4,7 @@
 import { bestPerRoute, fareCard, latestRows, sortFares } from "./board.js";
 import { CITY, NEARBY, REGIONS, regionOf } from "./data.js";
 import { esc, money, page } from "./ui.js";
-import { cachedAll } from "./cache.js";
+import { savedAll } from "./cache.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -24,7 +24,7 @@ export async function airportPage(env, url, me, origin) {
   const counts = Object.fromEntries(REGIONS.map(([r]) => [r, 0]));
   for (const f of fares) { counts.all++; counts[f.region]++; }
   const shown = sortFares(region === "all" ? fares : fares.filter((f) => f.region === region), "deal");
-  const { results: months } = await cachedAll(`from-months:${origin}`, 3600, env.DB.prepare(
+  const { results: months } = await savedAll(env, `from-months:${origin}`, "day", env.DB.prepare(
     `SELECT destination, substr(depart_date, 1, 7) AS m, MIN(price) AS low FROM price_rows_origin
      WHERE origin = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-30 days') GROUP BY destination, m`).bind(origin));
   const byRegion = {};
@@ -64,7 +64,7 @@ function monthLabel(m) {
 export async function destinationPage(env, url, me, dest, ctx) {
   const { rows } = await latestRows(env);
   const fares = sortFares(bestPerRoute(rows.filter((r) => r.destination === dest)), "price");
-  const { results: months } = await cachedAll(`to-months:${dest}`, 3600, env.DB.prepare(
+  const { results: months } = await savedAll(env, `to-months:${dest}`, "day", env.DB.prepare(
     `SELECT substr(depart_date, 6, 2) AS mo, MIN(price) AS low, AVG(typical) AS typ FROM price_rows_dest
      WHERE destination = ? AND cabin = 'ECONOMY' AND checked_at >= datetime('now', '-60 days') GROUP BY mo ORDER BY mo`).bind(dest));
   if (!fares.length && !months.length) {
