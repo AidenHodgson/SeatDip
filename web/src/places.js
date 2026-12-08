@@ -40,17 +40,19 @@ export async function airportPage(env, url, me, origin) {
   }).join("");
   const near = (NEARBY[origin] || []).filter(([c]) => rows.some((r) => r.origin === c));
   const sales = fares.filter((f) => f.sale).length;
+  const lowest = [...fares].sort((a, b) => a.price - b.price)[0];
   const pills = REGIONS.filter(([r]) => r === "all" || counts[r]).map(([r, n]) =>
     `<a class="pill${r === region ? " on" : ""}" href="/from/${origin}${r === "all" ? "" : `?region=${r}`}">${n} <span class="muted">${counts[r]}</span></a>`).join("");
   const body = `
-    <h1>Flights from ${esc(CITY[origin] || origin)}</h1>
+    <h1>Cheap flights from ${esc(CITY[origin] || origin)}</h1>
+    ${lowest ? `<p class="lede summary">The cheapest round trip from ${esc(CITY[origin] || origin)} Seatdip found in the latest checks is ${esc(CITY[lowest.destination] || lowest.destination)} for ${money(lowest.price)}${lowest.typical && lowest.typical > lowest.price ? `, usually about ${money(lowest.typical)}` : ""}. ${fares.length} routes checked${sales ? `, ${sales} of them real sales` : ""}. Prices are economy, per person, from Google Flights.</p>` : ""}
     <div class="stat"><span>${fares.length} routes</span><span>${sales ? `<b style="color:var(--sale)">${sales} on sale</b>` : "No big sales right now"}</span>
       <a href="/calendar?from=${origin}">Calendar</a><a href="/weekends?from=${origin}">Weekends</a><a href="/anywhere?from=${origin}">Anywhere under a budget</a></div>
     <div class="pills">${pills}</div>
     <div class="fares">${shown.map((f) => fareCard(f)).join("")}</div>
     ${monthRows ? `<h2>Cheapest month by region</h2><div class="card dates">${monthRows}</div>` : ""}
     ${near.length ? `<h2>Nearby airports</h2><div class="row">${near.map(([c, h]) => `<a class="pill" href="/from/${c}">${esc(CITY[c] || c)} <span class="muted">${h} hr drive</span></a>`).join("")}</div>` : ""}`;
-  return page(`Cheap flights from ${CITY[origin] || origin}: Seatdip`, body, { me, wide: true, active: "fares",
+  return page(`Cheap Flights from ${CITY[origin] || origin} (${origin}): Today's Deals | Seatdip`, body, { me, wide: true, active: "fares",
     description: `The best current round-trip fares from ${CITY[origin] || origin}, compared to Google's typical price, plus the cheapest month to go.` });
 }
 
@@ -82,7 +84,7 @@ export async function destinationPage(env, url, me, dest, ctx) {
     ${weather ? `<h2>Weather by month</h2><div class="card">${weatherTable(weather)}<p class="muted small" style="margin:8px 0 0">Average daily high and rainy days per month over the last 3 years (Open-Meteo).</p></div>` : ""}
     ${me ? "" : `<div class="card" style="margin-top:22px;text-align:center"><b>Want an email when ${esc(name)} goes on sale?</b>
       <p class="muted small" style="margin:6px 0 12px">Free, and only for big sales.</p><a class="btn" href="/start">Get free alerts</a></div>`}`;
-  return page(`Cheap flights to ${name}: Seatdip`, body, { me, wide: true, active: "fares",
+  return page(`Cheap Flights to ${name}: Prices and Best Month | Seatdip`, body, { me, wide: true, active: "fares",
     description: `Cheap round trips to ${name}: best current fare from each airport, the cheapest month to go, and the weather by month.` });
 }
 

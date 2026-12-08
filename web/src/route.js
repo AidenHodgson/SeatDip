@@ -118,7 +118,8 @@ export async function routePage(env, url, origin, dest, me = null, ctx = null) {
     </div>`}
     <p class="muted small" style="margin-top:18px"><a href="/from/${origin}">More from ${esc(from)}</a> &middot; <a href="/to/${dest}">More to ${esc(to)}</a> &middot; <a href="/calendar?from=${origin}">Calendar</a></p>
     ${SHARE_SCRIPT}`;
-  return page(`${from} to ${to}: Seatdip`, body, { me, active: "fares",
+  const title = cheapest ? `Cheap Flights ${from} to ${to} from ${money(cheapest.price)} | Seatdip` : `${from} to ${to} Flights | Seatdip`;
+  return page(title, body, { me, active: "fares",
     description: summary || `Round-trip fares from ${from} to ${to}: today's best deal, 60-day price history and every date.`,
     head: airline ? "" : routeJsonLd({ origin, dest, from, to, fares, cheapest, checkedAt: last.t, summary }) });
 }

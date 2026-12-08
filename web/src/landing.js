@@ -82,11 +82,23 @@ export async function landingPage(env, url, me) {
     <p style="margin-top:12px"><a href="/how">More on how it works &rsaquo;</a></p>
 
     ${me ? "" : signupBlock(week?.open !== "0", url.searchParams.get("m"))}`;
-  return page("Seatdip: free flight sale alerts", body, {
+  return page("Seatdip: Free Flight Deal Alerts from Your Airport", body, {
+    head: SITE_JSONLD,
     wide: true, me, active: "",
     description: "Free flight sale alerts. Seatdip checks Google Flights every few hours and shows which fares are way below normal. Browse free, no account needed.",
   });
 }
+
+// Tells search engines what Seatdip is, so the name, logo and site link up in results.
+const SITE_JSONLD = `<script type="application/ld+json">${JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "Organization", "@id": "https://seatdip.com/#org", name: "Seatdip", url: "https://seatdip.com/",
+      logo: "https://seatdip.com/icon-512.png", sameAs: ["https://github.com/AidenHodgson/Seatdip"],
+      description: "Free flight sale alerts. Seatdip checks real round-trip fares and emails you when one is far below Google's typical price." },
+    { "@type": "WebSite", "@id": "https://seatdip.com/#site", name: "Seatdip", url: "https://seatdip.com/", publisher: { "@id": "https://seatdip.com/#org" }, inLanguage: "en-US" },
+  ],
+})}</script>`;
 
 // "Delta", "Delta or United", "Delta, United and 2 more"
 export function airlineLabel(codes) {

@@ -84,12 +84,27 @@ async function site(request, env, ctx) {
     if (get && (res.headers.get("content-type") || "").includes("text/html") && !url.pathname.startsWith("/u/")) {
       const md = new URL(url); md.searchParams.set("format", "md");
       try { res.headers.append("link", `<${md.pathname}${md.search}>; rel="alternate"; type="text/markdown"`); } catch {}
+      if (res.status === 200) return withCanonical(res, `https://seatdip.com${url.pathname}`);
     }
     return res;
   } catch (e) {
     console.error(e);
     return page("Something went wrong", `<h1>Something went wrong</h1><p class="lede">Try again in a minute.</p>`, { status: 500 });
   }
+}
+
+// One canonical URL per page, without filters like ?airline= or ?region=, so search engines
+// don't count the same page several times. Pages that set their own canonical keep it.
+function withCanonical(res, href) {
+  let has = false;
+  return new HTMLRewriter()
+    .on('link[rel="canonical"]', { element() { has = true; } })
+    .on("head", { element(el) {
+      el.onEndTag((end) => {
+        end.before(`${has ? "" : `<link rel="canonical" href="${href}">`}<meta property="og:url" content="${href}">`, { html: true });
+      });
+    } })
+    .transform(res);
 }
 
 async function route(request, env, ctx) {
