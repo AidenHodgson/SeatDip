@@ -265,7 +265,7 @@ const tools = [
   },
   {
     name: "remove_route", title: "Stop watching a route", readOnly: false, destructive: true,
-    description: "Stops watching one route and drops its alert history. Get the id from get_my_account. Only when they ask.",
+    description: "Stops watching one route and drops its alert history. Get the id from get_my_account.",
     inputSchema: obj({ id: { type: "integer", minimum: 1 } }, ["id"]),
     async run(a, c) {
       await myWatch(c, a.id);
@@ -323,7 +323,7 @@ const tools = [
     name: "update_settings", title: "Change settings", readOnly: false, destructive: true,
     description: "Changes their settings. Fields left out stay as they are. home_airport moves every route from the old home to the new one. " +
       "airlines: codes like DL, AA (empty list means any airline); airline_mode prefer falls back to others, only never does. " +
-      "nearby_airports must be from the nearby_options get_settings lists. Only when they ask.",
+      "nearby_airports must be from the nearby_options get_settings lists.",
     inputSchema: obj({
       sale_emails: { type: "boolean", description: "Sale alert emails on or off" },
       checkin_emails: { type: "boolean", description: "The regular check-in email on or off" },
