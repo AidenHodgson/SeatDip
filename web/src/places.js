@@ -40,12 +40,13 @@ export async function airportPage(env, url, me, origin) {
   }).join("");
   const near = (NEARBY[origin] || []).filter(([c]) => rows.some((r) => r.origin === c));
   const sales = fares.filter((f) => f.sale).length;
-  const lowest = [...fares].sort((a, b) => a.price - b.price)[0];
+  // Lead with the biggest real sale (a $121 Denver fare at the usual price says little); cheapest fare if none
+  const lowest = [...fares].filter((f) => f.sale).sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0))[0] || [...fares].sort((a, b) => a.price - b.price)[0];
   const pills = REGIONS.filter(([r]) => r === "all" || counts[r]).map(([r, n]) =>
     `<a class="pill${r === region ? " on" : ""}" href="/from/${origin}${r === "all" ? "" : `?region=${r}`}">${n} <span class="muted">${counts[r]}</span></a>`).join("");
   const body = `
     <h1>Cheap flights from ${esc(CITY[origin] || origin)}</h1>
-    ${lowest ? `<p class="lede summary">The cheapest round trip from ${esc(CITY[origin] || origin)} Seatdip found in the latest checks is ${esc(CITY[lowest.destination] || lowest.destination)} for ${money(lowest.price)}${lowest.typical && lowest.typical > lowest.price ? `, usually about ${money(lowest.typical)}` : ""}. ${fares.length} routes checked${sales ? `, ${sales} of them real sales` : ""}. Prices are economy, per person, from Google Flights.</p>` : ""}
+    ${lowest ? `<p class="lede summary">${lowest.sale ? `The biggest sale from ${esc(CITY[origin] || origin)} right now` : `The cheapest round trip from ${esc(CITY[origin] || origin)} right now`} is ${esc(CITY[lowest.destination] || lowest.destination)} for ${money(lowest.price)}${lowest.typical && lowest.typical > lowest.price ? `, usually about ${money(lowest.typical)}` : ""}. ${fares.length} routes checked${sales ? `, ${sales} of them real sales` : ""}. Prices are economy, per person, from Google Flights.</p>` : ""}
     <div class="stat"><span>${fares.length} routes</span><span>${sales ? `<b style="color:var(--sale)">${sales} on sale</b>` : "No big sales right now"}</span>
       <a href="/calendar?from=${origin}">Calendar</a><a href="/weekends?from=${origin}">Weekends</a><a href="/anywhere?from=${origin}">Anywhere under a budget</a></div>
     <div class="pills">${pills}</div>
