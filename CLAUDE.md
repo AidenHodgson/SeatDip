@@ -146,6 +146,10 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
   in index.js, HTMLRewriter); pages that set their own canonical keep it. Titles lead with the search ("Cheap
   Flights Atlanta to Lisbon from $612 | Seatdip"). Database errors answer 503 with Retry-After so Google waits
   instead of dropping pages. Roadmap: https://claude.ai/artifact/3hfVHWaGkforxJM7xKbRNB
+- Page cache (Dec 9, 2026): signed-out GETs of public pages are served from the Workers cache (`site()` in
+  index.js), fresh for 30 minutes and kept 6 hours as a fallback when D1 is out. Skipped for the `fw` cookie
+  and for /u, /admin, /api, /mcp, /oauth, /signin, /chat and similar (`NO_CACHE`). Response header
+  `x-seatdip-cache` says HIT, MISS or STALE. Off on localhost. Fares on public pages can be up to 30 minutes old.
 - Who visits: Cloudflare dashboard > seatdip.com > AI Crawl Control (AI bots by name) and Analytics > Visitors.
   The `traffic.yml` Action does the same breakdown but needs Zone Analytics Read on `CF_API_TOKEN`.
 

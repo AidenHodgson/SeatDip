@@ -71,7 +71,52 @@ export default {
   },
 };
 
+// ---------- page cache ----------
+// Signed-out visitors (and crawlers like Googlebot) get a saved copy of public pages for 30 minutes, so
+// crawling doesn't spend D1's free daily reads. Copies are kept up to 6 hours: if the database is out
+// (like the Dec 8 read limit) an older copy is served instead of an error. Signed-in pages are never cached.
+const FRESH_SECONDS = 30 * 60;
+const KEEP_SECONDS = 6 * 60 * 60;
+const NO_CACHE = /^\/(u|admin|api|mcp|authorize|oauth|signin|signout|chat|start|settings|account|\.well-known)(\/|$)/;
+
+function cacheable(request, url) {
+  if (request.method !== "GET") return false;
+  if (NO_CACHE.test(url.pathname)) return false;
+  if (/(?:^|;\s*)fw=/.test(request.headers.get("cookie") || "")) return false;
+  return true;
+}
+
 async function site(request, env, ctx) {
+  const url = new URL(request.url);
+  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  if (local || !cacheable(request, url) || typeof caches === "undefined") return render(request, env, ctx);
+  const keyUrl = new URL(`https://seatdip.com${url.pathname}${url.search}`);
+  if (wantsMarkdown(request, url)) keyUrl.searchParams.set("__md", "1");
+  const key = new Request(keyUrl.toString());
+  const cache = caches.default;
+  const saved = await cache.match(key).catch(() => null);
+  const age = saved ? (Date.now() - Number(saved.headers.get("x-saved-at") || 0)) / 1000 : Infinity;
+  if (saved && age < FRESH_SECONDS) return withAge(saved, "HIT");
+  const res = await render(request, env, ctx);
+  if (res.status === 503 && saved) return withAge(saved, "STALE");
+  if (res.status === 200 && !res.headers.has("set-cookie")) {
+    const copy = new Response(res.clone().body, res);
+    copy.headers.set("cache-control", `public, s-maxage=${KEEP_SECONDS}`);
+    copy.headers.set("x-saved-at", String(Date.now()));
+    ctx.waitUntil(cache.put(key, copy).catch(() => {}));
+  }
+  return withAge(res, "MISS");
+}
+
+function withAge(res, state) {
+  const r = new Response(res.body, res);
+  r.headers.set("x-seatdip-cache", state);
+  r.headers.set("cache-control", "private, no-cache"); // browsers re-ask, so signing in shows your own page at once
+  r.headers.delete("x-saved-at");
+  return r;
+}
+
+async function render(request, env, ctx) {
   try {
     const url = new URL(request.url);
     const get = request.method === "GET" || request.method === "HEAD";
