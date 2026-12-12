@@ -23,19 +23,24 @@ function onYours(f: Fare): Fare {
     note: f.price < o.price ? `Cheapest on any airline: ${money(f.price)}${f.airlines[0] ? ` (${f.airlines[0]})` : ""}` : null };
 }
 
+const AIRLINE_FILTERS: [string, string][] = [["", "Your airlines"], ["any", "Any airline"], ["DL", "Delta"], ["AA", "American"], ["UA", "United"],
+  ["WN", "Southwest"], ["B6", "JetBlue"]];
+
 export default function Deals() {
   const { signedIn } = useSession();
   const [view, setView] = useState<"cards" | "list">("cards");
   const [region, setRegion] = useState("all");
   const [anywhere, setAnywhere] = useState(false);
   const [best, setBest] = useState(false);
+  // Airline filter (Dec 12, 2026): your airlines by default, any airline, or one airline
+  const [airline, setAirline] = useState("");
   // Signed in: start from your home airport (from your routes). Otherwise every airport.
   // The server puts your airlines' fares on each route when you've picked airlines.
   const { data, load } = useLoad(async () => {
     const home = signedIn ? (await api.home().catch(() => null))?.home : undefined;
-    const r = await api.deals(!anywhere && home ? home : undefined);
+    const r = await api.deals(!anywhere && home ? home : undefined, airline || undefined);
     return { ...r, home };
-  }, [signedIn, anywhere]);
+  }, [signedIn, anywhere, airline]);
   const all = useMemo(() => data?.fares || [], [data]);
   const mine = data?.your_airlines?.length ? data.your_airlines : null;
   const routeDeal = (f: Fare) => isDeal(best, f.sale, f.pct_off) || (!!mine && !!f.on_your_airlines && isDeal(best, f.on_your_airlines.sale, f.on_your_airlines.pct_off));
@@ -77,6 +82,7 @@ export default function Deals() {
         <Pill small label="Best deals" on={best} onPress={() => setBest(!best)} />
         {data?.home ? <Pill small label={anywhere ? "Anywhere" : `From ${data.home}`} on={!anywhere} onPress={() => setAnywhere(!anywhere)} /> : null}
       </View>
+      <Pills>{AIRLINE_FILTERS.filter(([k]) => k || signedIn).map(([k, n]) => <Pill key={k || "mine"} small label={n} on={airline === k} onPress={() => setAirline(k)} />)}</Pills>
       <Pills>{regions.map(([k, n]) => <Pill key={k} small label={n} on={region === k} onPress={() => setRegion(k)} />)}</Pills>
       {!data ? <Empty>Loading deals...</Empty>
         : mine ? <>

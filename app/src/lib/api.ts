@@ -39,6 +39,10 @@ export type Settings = {
   origins: { code: string; city: string }[]; nearby: string[]; nearby_options: { code: string; city: string; hours: number }[];
   nearby_savings: number; savings_options: number[]; airlines: string[]; airline_mode: "prefer" | "only"; airline_options: { code: string; name: string }[];
   school: string | null; breaks_only: boolean; schools: { key: string; name: string }[]; packs: { key: string; name: string; blurb: string; count: number }[];
+  // Dec 12, 2026 (missing from older servers, so optional)
+  other_airlines_pct?: number | null; other_pct_options?: number[];
+  windows?: string[]; window_options?: { key: string; name: string; sub: string }[];
+  alert_mode?: "all" | "big" | "weekly"; alert_mode_options?: { key: "all" | "big" | "weekly"; name: string; sub: string }[];
 };
 export type MapData = { home: { code: string; lat: number; lon: number };
   airports: { code: string; city: string; lat: number; lon: number; watch_id: number | null; active: boolean; nights: [number, number] | null; price: number | null; sale: boolean }[] };
@@ -81,7 +85,11 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 const post = <T,>(path: string, body: object) => call<T>(path, { method: "POST", body: JSON.stringify(body) });
 
 export const api = {
-  deals: (from?: string) => call<Deals>(`deals${from ? `?from=${from}` : ""}`),
+  // airline: a code like DL to put that airline first, "any" for none, empty for the signed-in person's own
+  deals: (from?: string, airline?: string) => {
+    const q = [from ? `from=${from}` : "", airline ? `airline=${airline}` : ""].filter(Boolean).join("&");
+    return call<Deals>(`deals${q ? `?${q}` : ""}`);
+  },
   route: (pair: string) => call<RouteDetail>(`route/${pair}`),
   calendar: (from: string, m: string) => call<{ days: { depart_date: string; price: number }[] }>(`calendar?from=${from}&m=${m}`),
   day: (from: string, day: string) => call<{ places: { destination: string; city: string; return_date: string; price: number; typical: number | null; airline: string | null }[] }>(`calendar/day?from=${from}&day=${day}`),
@@ -95,6 +103,7 @@ export const api = {
   chat: (messages: { role: "user" | "assistant"; content: string }[]) => post<{ reply?: string; error?: string }>("chat", { messages }),
   act: (action: string, body: object = {}) => post<{ ok: boolean; message: string }>(`action/${action}`, body),
   sendCode: (email: string) => post<{ ok: boolean }>("auth/code", { email }),
+  deleteAccount: () => post<{ ok: boolean; message: string }>("account/delete", { confirm: "yes" }),
   verify: (email: string, code: string) => post<{ token: string; name: string }>("auth/verify", { email, code }),
   addDevice: (token: string, platform: string) => post("devices", { token, platform }),
   removeDevice: (token: string) => post("devices/remove", { token }),
