@@ -7,7 +7,8 @@
 import { bestPerRoute, fareCard, latestRows, sortFares, mineNote } from "./board.js";
 import {
   AIRLINES, AIRLINE_CODES, AIRPORTS, CABINS, CABIN_NAMES, CITY, DEFAULT_ORIGIN, DEFAULT_ROUTES,
-  MAX_ROUTES, NEARBY, NEARBY_SAVINGS, PACKS, REGIONS, SIGNUP_ORIGINS, airlineName, regionOf,
+  ALERT_MODES, ALERT_MODE_KEYS, MAX_ROUTES, NEARBY, NEARBY_SAVINGS, OTHER_PCTS, PACKS, REGIONS, SIGNUP_ORIGINS, WINDOWS,
+  airlineName, cleanWindows, regionOf, windowFits,
 } from "./data.js";
 import { HOLIDAYS, SCHOOLS, addDays, breaksFor, isoToday, schoolSelect } from "./schools.js";
 import { savedAll } from "./cache.js";
@@ -43,6 +44,27 @@ const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const short = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const cityOf = (c) => esc(CITY[c] || c);
 
+// What the home screen may put in front of someone (Aiden, Dec 12, 2026): with airlines picked, only fares on
+// those airlines, unless another airline's sale clears their other_airlines_pct bar; and no sale outside their
+// travel windows. Fares and Deals pages still show everything, with an airline filter.
+export function forYou(fares, user) {
+  const wanted = (user.airlines || "").split(",").filter(Boolean);
+  const bar = user.other_airlines_pct;
+  const out = [];
+  for (const f of fares) {
+    let pick = f;
+    if (wanted.length) {
+      const otherOk = bar && f.sale && f.pct >= bar;
+      if (f.mine && (f.mine.sale || !otherOk)) pick = { ...f.mine, mine: f.mine, saleDates: f.saleDates, checked: f.checked, avg: f.avg };
+      else if (otherOk) pick = { ...f, otherAirline: true };
+      else continue;
+    }
+    if (pick.sale && !windowFits(user.windows, pick.depart, pick.ret)) continue;
+    out.push(pick);
+  }
+  return out;
+}
+
 // Everything the home screen shows, as data (used by the phone app)
 export async function homeData(env, user) {
   const { watches, fares, checkedAt } = await loadUser(env, user);
@@ -58,8 +80,9 @@ export async function homeData(env, user) {
       AND depart_date >= ? GROUP BY destination, depart_date`).bind(home, today)),
   ]);
   const mine = new Set(active.map((w) => w.destination));
-  const fromHome = fares.filter((f) => f.origin === home);
-  const pool = fromHome.length ? fromHome : fares;
+  const yours = forYou(fares, user);
+  const fromHome = yours.filter((f) => f.origin === home);
+  const pool = fromHome.length ? fromHome : yours;
   const sales = sortFares(pool.filter((f) => f.sale), "deal");
   const top = [...sales, ...sortFares(pool.filter((f) => !f.sale), "deal")].slice(0, 3);
   const byDest = {};
@@ -98,8 +121,9 @@ export async function accountHome(env, user, base, msg) {
   ]);
   const mine = new Set(active.map((w) => w.destination));
   // Lead with fares from the home airport; nearby airports only fill in if home has none
-  const fromHome = fares.filter((f) => f.origin === home);
-  const pool = fromHome.length ? fromHome : fares;
+  const yours = forYou(fares, user);
+  const fromHome = yours.filter((f) => f.origin === home);
+  const pool = fromHome.length ? fromHome : yours;
   const sales = sortFares(pool.filter((f) => f.sale), "deal");
   // Always three cards: sales first, then the routes closest to a sale
   const top = [...sales, ...sortFares(pool.filter((f) => !f.sale), "deal")].slice(0, 3);
@@ -188,20 +212,32 @@ export async function accountHome(env, user, base, msg) {
 }
 
 export async function accountFares(env, user, base, url, msg) {
-  const { fares, checkedAt } = await loadUser(env, user);
+  // Airline filter (Dec 12, 2026): every airline by default, or just yours, or any one airline
+  const wantedList = (user.airlines || "").split(",").filter(Boolean);
+  const aParam = (url.searchParams.get("airline") || "").toUpperCase();
+  const only = aParam === "MINE" && wantedList.length ? wantedList : AIRLINE_CODES.has(aParam) ? [aParam] : null;
+  const { fares, checkedAt } = await loadUser(env, user, only);
   const sort = url.searchParams.get("sort") === "price" ? "price" : "deal";
   const region = url.searchParams.get("region") || "all";
+  const aq = only ? `&airline=${aParam === "MINE" ? "mine" : aParam}` : "";
+  const airlineBar = `<form method="get" action="${base}/fares" class="filters" style="align-items:center">
+      <input type="hidden" name="region" value="${esc(region)}"><input type="hidden" name="sort" value="${sort}">
+      <a class="pill${!only ? " on" : ""}" href="${base}/fares?region=${region}&sort=${sort}">All airlines</a>
+      ${wantedList.length ? `<a class="pill${aParam === "MINE" ? " on" : ""}" href="${base}/fares?region=${region}&sort=${sort}&airline=mine">Your airlines</a>` : ""}
+      <select name="airline" aria-label="Filter by airline" onchange="this.form.submit()" style="width:auto"><option value="">One airline...</option>${AIRLINES.map(([c, n]) => `<option value="${c}"${aParam === c ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
+      <noscript><button class="small">Filter</button></noscript></form>`;
   const counts = Object.fromEntries(REGIONS.map(([r]) => [r, 0]));
   for (const f of fares) { counts.all++; counts[f.region]++; }
   const shown = sortFares(region === "all" ? fares : fares.filter((f) => f.region === region), sort);
   const pills = REGIONS.filter(([r]) => r === "all" || counts[r])
-    .map(([r, n]) => `<a class="pill${r === region ? " on" : ""}" href="${base}/fares?region=${r}&sort=${sort}">${n} <span class="muted">${counts[r]}</span></a>`).join("");
+    .map(([r, n]) => `<a class="pill${r === region ? " on" : ""}" href="${base}/fares?region=${r}&sort=${sort}${aq}">${n} <span class="muted">${counts[r]}</span></a>`).join("");
   const body = `
     <h1>Your fares</h1>
-    <p class="lede">The best current fare on each of your routes, using your airlines (${esc(airlineSummary(user))}).</p>
+    <p class="lede">The best current fare on each of your routes${only ? `, on ${esc(only.map(airlineName).join(", "))} only` : ", on any airline, with yours shown beside it"}.</p>
     <div class="stat"><span>Checked ${ago(checkedAt)}</span><span>${fares.filter((f) => f.sale).length} on sale</span></div>
+    ${airlineBar}
     <div class="pills">${pills}</div>
-    <div class="filters"><a class="pill${sort === "deal" ? " on" : ""}" href="${base}/fares?region=${region}">Biggest discount</a><a class="pill${sort === "price" ? " on" : ""}" href="${base}/fares?region=${region}&sort=price">Lowest price</a></div>
+    <div class="filters"><a class="pill${sort === "deal" ? " on" : ""}" href="${base}/fares?region=${region}${aq}">Biggest discount</a><a class="pill${sort === "price" ? " on" : ""}" href="${base}/fares?region=${region}&sort=price${aq}">Lowest price</a></div>
     ${shown.length ? `<div class="fares">${shown.map((f) => fareCard(f)).join("")}</div>` : `<div class="card empty muted">Nothing here yet.</div>`}`;
   return shell(user, base, "fares", "Your fares", body, msg);
 }
@@ -380,6 +416,7 @@ export async function accountSettings(env, user, base, msg) {
   const near = NEARBY[cur] || [];
   const chosenNear = new Set((user.nearby || "").split(",").filter(Boolean));
   const mode = user.airline_mode || "prefer";
+  const winSet = new Set((user.windows || "").split(",").filter((k) => k && k !== "any"));
   const since = user.created_at ? new Date(user.created_at.replace(" ", "T") + "Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
   const hid = `<input type="hidden" name="back" value="settings">`;
   const sw = (on, action, label, sub) => `<form data-ajax method="post" action="${base}/${action}" class="li setrow">${hid}
@@ -400,8 +437,17 @@ export async function accountSettings(env, user, base, msg) {
           ${since ? `<div class="li"><span class="muted">Member since</span><b>${since}</b></div>` : ""}
         </section>
         <section class="glass panel"><h2>Emails</h2>
-          ${sw(user.active, "alerts", "Sale emails", "Only big sales on your routes")}
+          ${sw(user.active, "alerts", "Sale emails", "Sales on your places and dates")}
           ${sw(user.digest, "digest", "Check-in emails", "Sun and Wed, 10 AM, closest fares")}
+        </section>
+        <section class="glass panel" id="when"><h2>When and how often</h2>
+          <form data-dirty method="post" action="${base}/alertprefs" class="stack" style="gap:10px">${hid}
+            <div class="small muted">Only email me about trips in these windows. Everything else still shows on the site.</div>
+            <div class="ticks">${WINDOWS.map(([k, n, sub]) => tick("window", k, k === "any" ? !winSet.size : winSet.has(k), esc(n), esc(sub))).join("")}</div>
+            <div class="small muted" style="margin-top:4px">How often</div>
+            ${ALERT_MODES.map(([k, n, sub]) => `<label class="inline small"><input type="radio" name="alert_mode" value="${k}"${(user.alert_mode || "all") === k ? " checked" : ""}> <span><b>${esc(n)}</b><br><span class="muted">${esc(sub)}</span></span></label>`).join("")}
+            <button class="small savebtn">Save</button>
+          </form>
         </section>
         <section class="glass panel grow"><h2>This device</h2>
           <div class="li"><span><b>Sign out here</b><br><span class="small muted">Your email link still works</span></span><a class="btn ghost small" href="/logout">Sign out</a></div>
@@ -438,9 +484,11 @@ export async function accountSettings(env, user, base, msg) {
       <div class="setcol">
         <section class="glass panel grow" id="airlines"><h2>Airlines</h2>
           <form data-dirty method="post" action="${base}/airlines" class="stack" style="gap:12px">${hid}
-            <div class="small muted">Sale alerts use these (partners count too). Prices everywhere stay the cheapest on any airline, the same for everyone, with yours shown beside them.</div>
+            <div class="small muted">Alerts and your home page only show sales on these (partners count too). Fares and Deals still show every airline, with a filter.</div>
             <div class="ticks">${AIRLINES.map(([c, n]) => tick("airline", c, wanted.has(c), esc(n))).join("")}</div>
-            <div class="seg"><label><input type="radio" name="mode" value="prefer"${mode !== "only" ? " checked" : ""}><span>Prefer these</span></label><label><input type="radio" name="mode" value="only"${mode === "only" ? " checked" : ""}><span>Only these</span></label></div>
+            <div class="seg"><label><input type="radio" name="mode" value="only"${mode === "only" ? " checked" : ""}><span>Only these</span></label><label><input type="radio" name="mode" value="prefer"${mode !== "only" ? " checked" : ""}><span>Prefer these</span></label></div>
+            <label class="inline small"><input type="checkbox" name="others_on" value="1"${user.other_airlines_pct ? " checked" : ""}> <span>With "Only these", also tell me about other airlines' sales at
+              <select name="others_pct" aria-label="How far off" style="display:inline-block;width:auto;margin:0 4px">${OTHER_PCTS.map((n) => `<option value="${n}"${n === (user.other_airlines_pct || 40) ? " selected" : ""}>${n}%</option>`).join("")}</select> off or more</span></label>
             <button class="savebtn">Save airlines</button>
           </form>
         </section>
@@ -459,7 +507,7 @@ export async function accountSettings(env, user, base, msg) {
   return shell(user, base, "settings", "Settings", body, msg, true);
 }
 
-export async function loadUser(env, user) {
+export async function loadUser(env, user, onlyAirlines = null) {
   const { results: watches } = await env.DB.prepare("SELECT * FROM watches WHERE user_id = ? ORDER BY id").bind(user.id).all();
   const { rows, checkedAt } = await latestRows(env);
   const wanted = (user.airlines || "").split(",").filter(Boolean);
@@ -467,7 +515,8 @@ export async function loadUser(env, user) {
   const near = new Set((user.nearby || "").split(",").filter(Boolean));
   const activeDests = new Set(watches.filter((w) => w.active).map((w) => `${w.destination}-${w.cabin}`));
   const fares = bestPerRoute(rows, {
-    airlines: wanted,
+    airlines: onlyAirlines || wanted,
+    mode: onlyAirlines ? "only" : "prefer",
     keep: (r) => active.has(`${r.origin}-${r.destination}-${r.cabin}`) ||
       (near.has(r.origin) && activeDests.has(`${r.destination}-${r.cabin}`)),
   });
@@ -637,6 +686,12 @@ export async function userAction(env, user, action, form) {
     await env.DB.prepare("INSERT INTO budget_watches (user_id, origin, max_price, region) VALUES (?, ?, ?, ?)").bind(user.id, o, max, region).run();
     return `Watching anywhere under ${money(max)} from ${CITY[o] || o}`;
   }
+  if (action === "alertprefs") {
+    const windows = cleanWindows(form.getAll("window"));
+    const mode = ALERT_MODE_KEYS.has(String(form.get("alert_mode"))) ? String(form.get("alert_mode")) : (user.alert_mode || "all");
+    await env.DB.prepare("UPDATE users SET windows = ?, alert_mode = ? WHERE id = ?").bind(windows, mode, user.id).run();
+    return "Saved. " + (mode === "weekly" ? "Sales come in one Sunday roundup." : mode === "big" ? "Only 40%+ sales email you." : "Every sale emails you right away.");
+  }
   if (action === "alerts") {
     await env.DB.prepare("UPDATE users SET active = ? WHERE id = ?").bind(user.active ? 0 : 1, user.id).run();
     return user.active ? "Sale emails paused" : "Sale emails are back on";
@@ -681,8 +736,11 @@ export async function userAction(env, user, action, form) {
   if (action === "airlines") {
     const picked = form.getAll("airline").map(String).filter((c) => AIRLINE_CODES.has(c));
     const mode = form.get("mode") === "only" ? "only" : "prefer";
-    await env.DB.prepare("UPDATE users SET airlines = ?, airline_mode = ? WHERE id = ?")
-      .bind(picked.length ? picked.join(",") : null, mode, user.id).run();
+    // A form without others_pct (older app builds, the connector) keeps the current bar
+    const pct = !form.has("others_pct") ? (user.other_airlines_pct ?? null)
+      : form.get("others_on") && OTHER_PCTS.includes(parseInt(form.get("others_pct"), 10)) ? parseInt(form.get("others_pct"), 10) : null;
+    await env.DB.prepare("UPDATE users SET airlines = ?, airline_mode = ?, other_airlines_pct = ? WHERE id = ?")
+      .bind(picked.length ? picked.join(",") : null, mode, pct, user.id).run();
     return picked.length ? `Airlines saved: ${picked.map(airlineName).join(", ")}` : "Any airline now counts";
   }
   const { results: mine } = await env.DB.prepare("SELECT origin, destination FROM watches WHERE user_id = ?").bind(user.id).all();

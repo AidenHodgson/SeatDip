@@ -18,7 +18,7 @@ import { bestPerRoute, fareCard, latestRows, sortFares } from "./board.js";
 import {
   AIRLINES, AIRLINE_CODES, AIRPORTS, CABINS, CABIN_NAMES, CITY, DEFAULT_ORIGIN, DEFAULT_ROUTES,
   MAX_ROUTES, MAX_USERS, NEARBY, PACKS, REGIONS, SIGNUPS_PER_DAY, SIGNUPS_PER_IP_PER_DAY, SIGNUP_ORIGINS,
-  airlineName, regionOf,
+  ALERT_MODE_KEYS, OTHER_PCTS, PICK_CODES, PICK_DEFAULT, airlineName, cleanWindows, regionOf,
 } from "./data.js";
 import {
   accountFares, accountHome, accountRoutes, accountSettings, accountTrips, packInserts, starterInserts, userAction,
@@ -26,7 +26,7 @@ import {
 import { api } from "./api.js";
 import { linkEmail, sendMail, welcomeEmail } from "./mail.js";
 import { fillClimate, finderCheck, finderPage } from "./finder.js";
-import { startPage, vibeRoutes } from "./onboarding.js";
+import { NIGHTS, startPage, vibeRoutes } from "./onboarding.js";
 import { anywherePage, archivePage, guidesIndex, studentGuide, trendsPage } from "./archive.js";
 import { codePage, handleCodeStart, handleCodeVerify, signinPage } from "./auth.js";
 import { breakPage, breaksIndex, calendarPage, weekendsPage } from "./calendar.js";
@@ -414,16 +414,29 @@ async function signup(request, env, ctx) {
   const school = SCHOOLS[form.get("school")] ? String(form.get("school")) : null;
   const airlines = [...new Set(form.getAll("airline").map(String))].filter((a) => AIRLINE_CODES.has(a));
   const nearby = form.get("nearby_on") ? (NEARBY[origin] || []).filter(([, h]) => h <= 4).map(([c]) => c) : [];
+  // Dec 12, 2026: picked places, travel windows, strict airlines with an optional bar for others, alert mode
+  const picked = [...new Set(form.getAll("dest").map(String))].filter((c) => PICK_CODES.has(c) && c !== origin);
+  const windows = cleanWindows(form.getAll("window"));
+  const mode = ALERT_MODE_KEYS.has(String(form.get("alert_mode"))) ? String(form.get("alert_mode")) : "all";
+  const otherPct = airlines.length && form.get("others_on") && OTHER_PCTS.includes(parseInt(form.get("others_pct"), 10))
+    ? parseInt(form.get("others_pct"), 10) : null;
   const token = randomToken();
   const r = await env.DB.prepare(
-    `INSERT INTO users (name, email, token, confirmed, source, digest, vibes, school, breaks_only, airlines, airline_mode, nearby)
-     VALUES (?, ?, ?, 0, 'signup', ?, ?, ?, ?, ?, 'prefer', ?)`
-  ).bind(name, email, token, form.get("digest") ? 1 : 0, vibes.join(",") || null, school, school && form.get("breaks_only") ? 1 : 0,
-    airlines.join(",") || null, nearby.join(",") || null).run();
+    `INSERT INTO users (name, email, token, confirmed, source, digest, vibes, school, breaks_only, airlines, airline_mode, nearby,
+                        windows, alert_mode, other_airlines_pct)
+     VALUES (?, ?, ?, 0, 'signup', ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`
+  ).bind(name, email, token, form.get("digest") ? 1 : 0, vibes.join(",") || null, school,
+    airlines.join(",") || null, airlines.length ? "only" : "prefer", nearby.join(",") || null, windows, mode, otherPct).run();
   const userId = r.meta.last_row_id;
-  const inserts = vibes.length
-    ? vibeRoutes(origin, vibes).map(([d, lo, hi]) => env.DB.prepare("INSERT INTO watches (user_id, origin, destination, min_nights, max_nights) VALUES (?, ?, ?, ?, ?)").bind(userId, origin, d, lo, hi))
-    : starterInserts(env, userId, origin, []);
+  const watchInsert = ([d, lo, hi]) => env.DB.prepare("INSERT INTO watches (user_id, origin, destination, min_nights, max_nights) VALUES (?, ?, ?, ?, ?)").bind(userId, origin, d, lo, hi);
+  const nightsFor = (c) => [c, ...(NIGHTS[regionOf(c)] || NIGHTS.other)];
+  const inserts = picked.length
+    ? picked.map(nightsFor).map(watchInsert)
+    : vibes.length
+      ? vibeRoutes(origin, vibes).map(watchInsert)
+      : flow
+        ? PICK_DEFAULT.filter((c) => c !== origin).map(nightsFor).map(watchInsert)
+        : starterInserts(env, userId, origin, []);
   for (const k of form.getAll("pack").map(String)) if (PACKS[k]) inserts.push(...packInserts(env, userId, origin, k, []));
   await env.DB.batch(inserts.slice(0, MAX_ROUTES));
   // Confirm email straight to Gmail; the fuller welcome email through the outbox if that fails

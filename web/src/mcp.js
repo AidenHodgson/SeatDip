@@ -322,7 +322,10 @@ const tools = [
   {
     name: "update_settings", title: "Change settings", readOnly: false, destructive: true,
     description: "Changes their settings. Fields left out stay as they are. home_airport moves every route from the old home to the new one. " +
-      "airlines: codes like DL, AA (empty list means any airline); airline_mode prefer falls back to others, only never does. " +
+      "airlines: codes like DL, AA (empty list means any airline); airline_mode only shows and alerts sales on those airlines, " +
+      "prefer falls back to others on routes they don't fly. other_airlines_pct (30, 40, 50 or 60, null for never): with only, " +
+      "another airline's sale still alerts at that % off. travel_windows: summer, winter, spring, weekends or any; sales outside " +
+      "them never email. alert_mode: all (every sale right away), big (only 40%+ off) or weekly (one Sunday roundup). " +
       "nearby_airports must be from the nearby_options get_settings lists.",
     inputSchema: obj({
       sale_emails: { type: "boolean", description: "Sale alert emails on or off" },
@@ -330,6 +333,9 @@ const tools = [
       home_airport: AIRPORT,
       airlines: { type: "array", items: { type: "string" } },
       airline_mode: { type: "string", enum: ["prefer", "only"] },
+      other_airlines_pct: { type: ["integer", "null"], enum: [30, 40, 50, 60, null] },
+      travel_windows: { type: "array", items: { type: "string", enum: ["summer", "winter", "spring", "weekends", "any"] } },
+      alert_mode: { type: "string", enum: ["all", "big", "weekly"] },
       school: { type: ["string", "null"], enum: [...SCHOOL_KEYS, null], description: "null clears it" },
       breaks_only: { type: "boolean", description: "Only alert on dates during school breaks" },
       nearby_airports: { type: "array", items: AIRPORT },
@@ -341,9 +347,16 @@ const tools = [
       if (a.sale_emails !== undefined && a.sale_emails !== !!u().active) out.push(await act(c, "alerts"));
       if (a.checkin_emails !== undefined && a.checkin_emails !== !!u().digest) out.push(await act(c, "digest"));
       if (a.home_airport) out.push(await act(c, "home", { origin: code(a.home_airport, "home_airport") }));
-      if (a.airlines !== undefined || a.airline_mode !== undefined) {
+      if (a.airlines !== undefined || a.airline_mode !== undefined || a.other_airlines_pct !== undefined) {
         const list = a.airlines !== undefined ? a.airlines.map(up) : (u().airlines || "").split(",").filter(Boolean);
-        out.push(await act(c, "airlines", { airline: list, mode: a.airline_mode || u().airline_mode || "prefer" }));
+        const pct = a.other_airlines_pct !== undefined ? a.other_airlines_pct : u().other_airlines_pct;
+        out.push(await act(c, "airlines", { airline: list, mode: a.airline_mode || u().airline_mode || "prefer",
+          others_on: pct ? "1" : "", others_pct: String(pct || 40) }));
+      }
+      if (a.travel_windows !== undefined || a.alert_mode !== undefined) {
+        out.push(await act(c, "alertprefs", {
+          window: a.travel_windows !== undefined ? a.travel_windows : (u().windows || "any").split(","),
+          alert_mode: a.alert_mode || u().alert_mode || "all" }));
       }
       if (a.school !== undefined || a.breaks_only !== undefined) {
         const school = a.school !== undefined ? a.school : u().school;

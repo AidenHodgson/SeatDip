@@ -135,3 +135,52 @@ export const SIGNUPS_PER_DAY = 40;
 // Same sale rule as the checker (flightwatch/deals.py)
 export const SALE_DROP = 30;
 export const MIN_SAVINGS = 0; // no dollar minimum since Dec 12, 2026: 30% off is the bar
+
+// ---- Sign-up and alert settings (Dec 12, 2026) ----
+// Places people can pick in sign-up, grouped. [code, short label]
+export const PICK_GROUPS = [
+  ["U.S. cities", [["JFK", "New York"], ["LAX", "Los Angeles"], ["LAS", "Las Vegas"], ["MIA", "Miami"], ["MCO", "Orlando"], ["DEN", "Denver"],
+    ["ORD", "Chicago"], ["BOS", "Boston"], ["MSY", "New Orleans"], ["SFO", "San Francisco"], ["SEA", "Seattle"], ["SAN", "San Diego"]]],
+  ["Beaches", [["CUN", "Cancún"], ["SJU", "San Juan"], ["PUJ", "Punta Cana"], ["MBJ", "Montego Bay"], ["NAS", "Nassau"], ["HNL", "Honolulu"]]],
+  ["Europe", [["LHR", "London"], ["CDG", "Paris"], ["FCO", "Rome"], ["BCN", "Barcelona"], ["LIS", "Lisbon"], ["DUB", "Dublin"], ["AMS", "Amsterdam"], ["ATH", "Athens"]]],
+  ["Canada and Mexico", [["YYZ", "Toronto"], ["YVR", "Vancouver"], ["MEX", "Mexico City"]]],
+  ["Farther", [["HND", "Tokyo"], ["ICN", "Seoul"], ["BKK", "Bangkok"], ["SYD", "Sydney"]]],
+];
+export const PICK_CODES = new Set(PICK_GROUPS.flatMap(([, xs]) => xs.map(([c]) => c)));
+// Used when someone picks nothing
+export const PICK_DEFAULT = ["JFK", "LAX", "LAS", "MIA", "CUN", "LHR"];
+// When people can travel. Keep in sync with flightwatch/travel.py
+export const WINDOWS = [
+  ["summer", "Summer", "May to mid-August"],
+  ["winter", "Winter break", "Mid-December to early January"],
+  ["spring", "Spring break", "A week in March"],
+  ["weekends", "Long weekends", "Thursday or Friday out, back within 4 nights"],
+  ["any", "Any time", "Every date, all year"],
+];
+export const WINDOW_KEYS = new Set(WINDOWS.map(([k]) => k));
+export const ALERT_MODES = [
+  ["all", "Every sale right away", "Any fare 30%+ off on your places and dates, the moment we see it."],
+  ["big", "Only the biggest sales", "Just fares 40%+ off, right away. Quieter."],
+  ["weekly", "One Sunday roundup", "Every sale from the week in one email, nothing in between."],
+];
+export const ALERT_MODE_KEYS = new Set(ALERT_MODES.map(([k]) => k));
+// How far off another airline's fare must be before someone with a strict airline pick hears about it
+export const OTHER_PCTS = [30, 40, 50, 60];
+export function cleanWindows(list) {
+  const ks = [...new Set(list.map(String))].filter((k) => WINDOW_KEYS.has(k));
+  return !ks.length || ks.includes("any") ? null : ks.join(",");
+}
+// Does a trip fit someone's travel windows? Same rules as flightwatch/travel.py (school dates aside).
+export function windowFits(windows, dep, ret) {
+  const keys = (windows || "").split(",").filter((k) => WINDOW_KEYS.has(k));
+  if (!keys.length || keys.includes("any") || !dep) return true;
+  const d = new Date(dep + "T12:00:00Z"), r = new Date((ret || dep) + "T12:00:00Z");
+  const md = (x) => (x.getUTCMonth() + 1) * 100 + x.getUTCDate();
+  const nights = Math.round((r - d) / 86400000);
+  return keys.some((k) =>
+    k === "summer" ? md(d) >= 501 && md(r) <= 820 && d.getUTCMonth() + 1 <= 8
+    : k === "winter" ? (md(d) >= 1210 || md(d) <= 105) && (md(r) >= 1212 || md(r) <= 112)
+    : k === "spring" ? d.getUTCMonth() === 2 && md(r) <= 405 && nights <= 10
+    : k === "weekends" ? [4, 5, 6].includes(d.getUTCDay()) && nights <= 4
+    : false);
+}

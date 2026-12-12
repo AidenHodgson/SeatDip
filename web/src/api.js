@@ -18,7 +18,7 @@ import { savedAll } from "./cache.js";
 import { checkCode, sendCode } from "./auth.js";
 import { chatApi, chatEnabled } from "./chat.js";
 import { EXTRA_NAMES, MAP_EXTRA, homeData, loadUser, userAction } from "./account.js";
-import { AIRLINES, AIRLINE_CODES, NEARBY, NEARBY_SAVINGS, PACKS, SIGNUP_ORIGINS } from "./data.js";
+import { AIRLINES, AIRLINE_CODES, ALERT_MODES, NEARBY, NEARBY_SAVINGS, OTHER_PCTS, PACKS, SIGNUP_ORIGINS, WINDOWS } from "./data.js";
 import { FINDER_LENGTHS, VIBES, findTrips, readQuery } from "./finder.js";
 import { COORDS } from "./places.js";
 import { SCHOOLS, SCHOOL_KEYS, addDays, breaksFor, isoToday } from "./schools.js";
@@ -169,6 +169,9 @@ async function handle(request, env, ctx, parts) {
       nearby: (user.nearby || "").split(",").filter(Boolean), nearby_options: (NEARBY[origin] || []).map(([c, h]) => ({ code: c, city: CITY[c] || c, hours: h })),
       nearby_savings: user.nearby_savings || 150, savings_options: NEARBY_SAVINGS,
       airlines: (user.airlines || "").split(",").filter(Boolean), airline_mode: user.airline_mode || "prefer", airline_options: AIRLINES.map(([code, name]) => ({ code, name })),
+      other_airlines_pct: user.other_airlines_pct ?? null, other_pct_options: OTHER_PCTS,
+      windows: (user.windows || "").split(",").filter(Boolean), window_options: WINDOWS.map(([key, name, sub]) => ({ key, name, sub })),
+      alert_mode: user.alert_mode || "all", alert_mode_options: ALERT_MODES.map(([key, name, sub]) => ({ key, name, sub })),
       school: user.school, breaks_only: !!user.breaks_only, schools: SCHOOL_KEYS.map((k) => ({ key: k, name: SCHOOLS[k].name })),
       packs: Object.entries(PACKS).map(([key, pk]) => ({ key, name: pk.name, blurb: pk.blurb, count: pk.dests.length })) });
   }
@@ -186,7 +189,7 @@ async function handle(request, env, ctx, parts) {
         price: low[c]?.price ?? null, sale: !!low[c]?.sale })) });
   }
   // Same actions as the website's forms: add, pack/KEY, watch/ID, watch/ID/delete, watch/ID/toggle, alerts, digest,
-  // airlines, nearby, school, home, booking-add, booking/ID/delete, budget-add, budget/ID/delete
+  // airlines (others_on, others_pct), alertprefs (window, alert_mode), nearby, school, home, booking-add, booking/ID/delete, budget-add, budget/ID/delete
   const act = p.match(/^action\/([a-z0-9/-]+)$/);
   if (act && method === "POST") {
     const form = new URLSearchParams();
