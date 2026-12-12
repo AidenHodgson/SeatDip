@@ -507,6 +507,24 @@ export async function accountSettings(env, user, base, msg) {
   return shell(user, base, "settings", "Settings", body, msg, true);
 }
 
+// Deletes a person and everything tied to them, right away (site settings and the app's Delete account button)
+export async function deleteAccount(env, user) {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM alerts WHERE watch_id IN (SELECT id FROM watches WHERE user_id = ?)").bind(user.id),
+    env.DB.prepare("DELETE FROM watches WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM outbox WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM digests WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM bookings WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM budget_alerts WHERE budget_id IN (SELECT id FROM budget_watches WHERE user_id = ?)").bind(user.id),
+    env.DB.prepare("DELETE FROM budget_watches WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM devices WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM login_codes WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM chat_usage WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM signups WHERE email = ?").bind(user.email),
+    env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id),
+  ]);
+}
+
 export async function loadUser(env, user, onlyAirlines = null) {
   const { results: watches } = await env.DB.prepare("SELECT * FROM watches WHERE user_id = ? ORDER BY id").bind(user.id).all();
   const { rows, checkedAt } = await latestRows(env);

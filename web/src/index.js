@@ -21,6 +21,7 @@ import {
   ALERT_MODE_KEYS, OTHER_PCTS, PICK_CODES, PICK_DEFAULT, airlineName, cleanWindows, regionOf,
 } from "./data.js";
 import {
+  deleteAccount,
   accountFares, accountHome, accountRoutes, accountSettings, accountTrips, packInserts, starterInserts, userAction,
 } from "./account.js";
 import { api } from "./api.js";
@@ -245,20 +246,7 @@ async function route(request, env, ctx) {
     if (method === "POST" && parts[2] === "delete") {
       const form = await readForm(request);
       if (form.get("confirm") !== "yes") return redirect(`${base}/settings?m=${encodeURIComponent("Tick the box to confirm deleting your account")}`);
-      await env.DB.batch([
-        env.DB.prepare("DELETE FROM alerts WHERE watch_id IN (SELECT id FROM watches WHERE user_id = ?)").bind(user.id),
-        env.DB.prepare("DELETE FROM watches WHERE user_id = ?").bind(user.id),
-        env.DB.prepare("DELETE FROM outbox WHERE user_id = ?").bind(user.id),
-        env.DB.prepare("DELETE FROM digests WHERE user_id = ?").bind(user.id),
-        env.DB.prepare("DELETE FROM bookings WHERE user_id = ?").bind(user.id),
-        env.DB.prepare("DELETE FROM budget_alerts WHERE budget_id IN (SELECT id FROM budget_watches WHERE user_id = ?)").bind(user.id),
-        env.DB.prepare("DELETE FROM budget_watches WHERE user_id = ?").bind(user.id),
-        env.DB.prepare("DELETE FROM devices WHERE user_id = ?").bind(user.id),
-        env.DB.prepare("DELETE FROM login_codes WHERE user_id = ?").bind(user.id),
-        env.DB.prepare("DELETE FROM chat_usage WHERE user_id = ?").bind(user.id),
-        env.DB.prepare("DELETE FROM signups WHERE email = ?").bind(user.email),
-        env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id),
-      ]);
+      await deleteAccount(env, user);
       return new Response(null, { status: 303, headers: {
         Location: `/?m=${encodeURIComponent("Your account and everything in it is deleted.")}`,
         "Set-Cookie": "fw=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax" } });

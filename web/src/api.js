@@ -17,7 +17,7 @@ import { bookOrWait, trueCost } from "./cost.js";
 import { savedAll } from "./cache.js";
 import { checkCode, sendCode } from "./auth.js";
 import { chatApi, chatEnabled } from "./chat.js";
-import { EXTRA_NAMES, MAP_EXTRA, homeData, loadUser, userAction } from "./account.js";
+import { EXTRA_NAMES, MAP_EXTRA, deleteAccount, homeData, loadUser, userAction } from "./account.js";
 import { AIRLINES, AIRLINE_CODES, ALERT_MODES, NEARBY, NEARBY_SAVINGS, OTHER_PCTS, PACKS, SIGNUP_ORIGINS, WINDOWS } from "./data.js";
 import { FINDER_LENGTHS, VIBES, findTrips, readQuery } from "./finder.js";
 import { COORDS } from "./places.js";
@@ -196,6 +196,12 @@ async function handle(request, env, ctx, parts) {
     for (const [k, v] of Object.entries(body || {})) for (const x of Array.isArray(v) ? v : [v]) if (x != null && x !== false) form.append(k, String(x));
     const message = await userAction(env, user, act[1], form);
     return json({ ok: true, message });
+  }
+  // Apple's guideline 5.1.1(v): people who sign up in the app can delete their account in the app
+  if (p === "account/delete" && method === "POST") {
+    if (String(body?.confirm || "") !== "yes") return json({ error: "confirm must be yes" }, 400);
+    await deleteAccount(env, user);
+    return json({ ok: true, message: "Your account and everything in it is deleted." });
   }
   if (p === "devices" && method === "POST") {
     const t = String(body.token || "");
