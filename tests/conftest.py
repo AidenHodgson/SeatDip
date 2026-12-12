@@ -7,5 +7,6 @@ def _allow_back_to_back_runs(monkeypatch):
     monkeypatch.setenv("FORCE_CHECK", "1")
     monkeypatch.setenv("RADAR", "0")  # no live Explore calls in tests
     monkeypatch.setenv("EXTRAS", "0")  # weekend, booking and budget searches have their own tests
+    monkeypatch.setenv("SEEDS", "0")  # seeded routes have their own test
     from flightwatch import main
     monkeypatch.setattr(main, "MIN_HOURS_BETWEEN", 0)  # tests run checks back to back

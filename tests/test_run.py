@@ -511,3 +511,28 @@ def test_price_checker_counts_429s_and_stops(monkeypatch):
     for _ in range(4):
         assert pc.check("ATL", "FCO", "ECONOMY", date(2027, 3, 1), 7) is None
     assert pc.throttled == 2 and len(calls) == 6  # 3 tries for each of 2 dates, then no more requests
+
+
+def test_seeded_routes_fill_spare_room_and_never_alert(monkeypatch):
+    # Popular routes from big US airports get checked once a day with nobody watching (Dec 12, 2026)
+    monkeypatch.setenv("SEEDS", "1")
+    monkeypatch.setenv("SEEDS_PER_RUN", "3")
+    db = FakeD1(); _setup(db, None)
+    sent = _run(monkeypatch, db, FakeChecker(400, 900, 700))  # cheap everywhere: seeds would be "sales"
+    seeded = db.query("SELECT origin, destination FROM route_state WHERE last_reason = 'seed'")
+    assert len(seeded) == 3
+    assert all(r["origin"] in main.seeds.SEED_ORIGINS for r in seeded)
+    # Only the real watcher's route can alert, never a seeded one
+    assert db.query("SELECT COUNT(*) AS n FROM alerts WHERE watch_id IS NULL OR watch_id != 1")[0]["n"] == 0
+    assert all(a[0] == "a@x.com" for a in sent)
+    # A second run right away skips the seeds already checked today
+    _run(monkeypatch, db, FakeChecker(400, 900, 700))
+    again = db.query("SELECT origin, destination FROM route_state WHERE last_reason = 'seed'")
+    assert len(again) == 6
+
+
+def test_seeds_skip_routes_people_already_watch():
+    from flightwatch import seeds
+    picked = seeds.pick({("ATL", "LAX", "ECONOMY")}, {}, lambda last: 0, limit=1000)
+    assert ("ATL", "LAX") not in {(w["origin"], w["destination"]) for w in picked}
+    assert len(picked) == len(seeds.routes()) - 1

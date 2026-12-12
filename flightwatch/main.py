@@ -13,7 +13,7 @@ import os
 import time
 from datetime import date, datetime, timedelta, timezone
 
-from . import airlines, checks, deals, extras, github_alert, mailer, nearby, notify, outbox, radar, schools, trend, window
+from . import airlines, checks, deals, extras, github_alert, mailer, nearby, notify, outbox, radar, schools, seeds, trend, window
 from .db import D1
 from .search import PriceChecker, booking_link, sample_departures
 
@@ -324,8 +324,20 @@ def run(test=False, dry_run=False):
     chosen = urgent + [k for k in rest if priority(k) >= MIN_HOURS_BETWEEN][:budget]
     reasons = {k: flagged[(k[0], k[1])] for k in urgent}
     groups = {k: groups[k] for k in chosen}
-    log.info("%d people watching %d unique routes; checking %d this run (%d flagged by radar), a date every %d days",
-             len({w['user_id'] for w in watches}), total, len(groups), len(urgent), every)
+    # Seeded routes (popular routes from the biggest US airports, see seeds.py) use the room left in this run,
+    # about once a day each. Nobody watches them, so they never alert; they keep route pages priced.
+    seeded = []
+    if seeds.enabled():
+        room = max(0, budget - (len(chosen) - len(urgent)))
+        watched = {k[:3] for k in groups} | {route_key(w)[:3] for w in expanded}
+        hours_since = lambda last: max(0.5, (time.time() - _ts(last)) / 3600)
+        for w in seeds.pick(watched, last_full, hours_since, limit=min(room, seeds.per_run())):
+            k = route_key(w)
+            groups[k] = [w]
+            reasons[k] = "seed"
+            seeded.append(k)
+    log.info("%d people watching %d unique routes; checking %d this run (%d flagged by radar, %d seeded), a date every %d days",
+             len({w['user_id'] for w in watches}), total, len(groups), len(urgent), len(seeded), every)
 
     # Recent alerts for everyone in one call, to avoid a database call per route per person
     recent_alerts = {}
@@ -394,6 +406,8 @@ def run(test=False, dry_run=False):
 
         route_low[(origin, dest, cabin)] = min(min(r["price"], route_low.get((origin, dest, cabin), r["price"])) for _, _, r in results)
         for w in ws:
+            if w.get("seed"):  # seeded route: prices only, nobody to alert
+                continue
             deal = evaluate_watch(w, results, normal)
             if deal is None:
                 continue
