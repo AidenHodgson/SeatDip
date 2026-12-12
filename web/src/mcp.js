@@ -28,7 +28,7 @@ const SERVER_INFO = {
 const INSTRUCTIONS =
   "Seatdip is a free flight sale alert service. It checks real round-trip fares (mostly economy, from Google Flights data) on the routes people watch " +
   "and shows the same price for a given flight to everyone. Prices are the cheapest on any airline; on_your_airlines is the person's own airline pick. " +
-  "It emails people when one goes on sale. A sale means below Google's usual range, at least 30% under the typical price and at least $150 saved. " +
+  "It emails people when one goes on sale. A sale means below Google's usual range, and at least 30% under the typical price. " +
   "Prices are in US dollars, round trip, per person. Only quote prices a tool returned, and say fares can change before booking. " +
   "Use 3-letter airport codes (ATL, LIS) in tool calls. Pages on the site: /r/ATL-LIS for a route, /calendar, /weekends, /finder. " +
   "Only change the person's routes, trips, budget watches or settings when they ask. Write plainly and never use em dashes.";

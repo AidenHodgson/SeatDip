@@ -353,7 +353,7 @@ async function faresPage(env, url, me) {
     ${filterForm(url, { region, airline, sort, from, origins })}
     ${fares.length ? `<div class="fares">${fares.map((f) => fareCard(f, airline)).join("")}</div>`
       : `<div class="card empty muted">${airline ? `No ${esc(airlineName(airline))} fares on these routes in the latest check.` : "No fares yet. The first check fills this in."}</div>`}
-    <p class="muted small" style="margin-top:16px"><b>Sale</b> means below Google's usual range, at least 30% under the typical price, and at least $150 saved. Those are the fares Seatdip emails about.</p>
+    <p class="muted small" style="margin-top:16px"><b>Sale</b> means below Google's usual range, and at least 30% under the typical price. Those are the fares Seatdip emails about.</p>
     <div class="card" style="margin-top:18px;text-align:center"><b>Get an email when these go on sale</b>
       <p class="muted small" style="margin:6px 0 12px">Free. Only big sales.</p><a class="btn" href="/start">Get free alerts</a></div>`;
   return page("All fares: Seatdip", body, { wide: true, me, active: "fares", description: "The best current round-trip fare on every route Seatdip watches, compared to Google's typical price." });
@@ -528,7 +528,7 @@ I added you to Seatdip, a free flight sale alert tool I built. It checks Google 
 Your private page (it's your login, so don't share it):
 ${link}
 
-How it works: every fare is compared to Google's own typical price for that exact trip. You only get an email when a fare is below the usual range, at least 30% under typical, and saves at least $150. Each email shows the price vs normal, the airline, how long the sale runs, and a link for every sale date.
+How it works: every fare is compared to Google's own typical price for that exact trip. You only get an email when a fare is below the usual range, and at least 30% under typical. Each email shows the price vs normal, the airline, how long the sale runs, and a link for every sale date.
 
 Setup:
 1. Open your link. You start with ${DEFAULT_ROUTES.length} routes from Atlanta to Europe, Canada and Asia, and the best current fare on your routes is at the top.

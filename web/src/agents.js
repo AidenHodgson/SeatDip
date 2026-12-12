@@ -8,7 +8,7 @@ import { bestPerRoute, latestRows, sortFares } from "./board.js";
 import { CONNECTOR } from "./mcp.js";
 import { CITY } from "./data.js";
 import { money } from "./ui.js";
-import { SALE_DROP, MIN_SAVINGS } from "./data.js";
+import { SALE_DROP } from "./data.js";
 
 const SITE = "https://seatdip.com";
 const TEXT = { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=1800" };
@@ -89,8 +89,8 @@ When you use these fares, please credit "Seatdip (seatdip.com)" with the date th
 
 ## How a sale is decided
 
-A fare counts as a sale when all three are true: it is below Google's usual price range for that trip, it is at least
-${SALE_DROP}% under the typical price, and it saves at least ${money(MIN_SAVINGS)}. Seatdip does not sell tickets, take
+A fare counts as a sale when both are true: it is below Google's usual price range for that trip, and it is at least
+${SALE_DROP}% under the typical price. Seatdip does not sell tickets, take
 commissions or show ads.
 
 ## Pages

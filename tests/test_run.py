@@ -210,9 +210,12 @@ def test_only_mode_never_falls_back(monkeypatch):
     assert _run(monkeypatch, db, OptionsChecker(aa=900, dl=None)) == []
 
 
-def test_small_savings_are_not_sales():
+def test_cheap_fares_count_with_no_dollar_minimum():
+    # Since Dec 12, 2026 a sale is 30% off with no dollar minimum, so a $140 domestic fare usually $210 counts
     from flightwatch import deals
-    assert not deals.is_sale(300, 420, 320, 25)  # 29% off but only $120 saved
+    assert deals.is_sale(140, 210, 170, 30)       # 33% off, $70 saved
+    assert not deals.is_sale(160, 210, 170, 30)   # only 24% off
+    assert not deals.is_sale(140, 210, 130, 30)   # not below the usual range
 
 
 def test_second_check_soon_after_is_skipped(monkeypatch):

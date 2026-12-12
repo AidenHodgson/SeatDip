@@ -301,7 +301,7 @@ def render(name, deals, manage_url=None):
     html = layout(pre, f"Hi {name}, there's a sale." if len(deals) == 1 else f"Hi {name}, {len(deals)} of your routes are on sale.",
                   "Sale prices can disappear within hours, so check soon. You book directly with the airline.",
                   inner, manage_url,
-                  "You get these only for big sales: below the usual range, well under the typical price, and $150+ saved.")
+                  "You get these only for big sales: below the usual range and 30%+ under the typical price.")
     lines = []
     for d in deals:
         off = f", {d['pct_off']}% off (usually {_money(d['normal'])})" if d.get("pct_off") else ""
@@ -345,7 +345,7 @@ def render_welcome(name, link, routes, origin, site_url=""):
         for n, t, d in [
             (1, "Confirm", "Tap the button above. Your alerts turn on right away."),
             (2, "Make it yours", f"You start with {routes} routes from {city(origin)}. Remove some, add your own, pick airlines or go nonstop only."),
-            (3, "Wait for a real sale", "We only email for big drops: below the usual range, 30%+ off and $150+ saved."),
+            (3, "Wait for a real sale", "We only email for big drops: below the usual range and 30%+ off."),
         ])
     inner = panel(f"{button(link, 'Confirm and open my page')}"
                   f"<div style='color:{MUTED};font-size:14px;margin-top:6px'>That link is also your login, so keep this email and don't share it.</div>"
@@ -355,7 +355,7 @@ def render_welcome(name, link, routes, origin, site_url=""):
     text = (f"Hi {name},\n\nThanks for signing up for Seatdip, free alerts for big flight sales.\n\n"
             f"Open this link to turn on your alerts. It's also your login, so keep it and don't share it:\n{link}\n\n"
             f"You start with {routes} routes from {city(origin)}. We only email you for big sales: below the usual range, "
-            "30%+ off and $150+ saved.\n\nDidn't sign up? Ignore this and the account is deleted in a week.")
+            "30%+ off.\n\nDidn't sign up? Ignore this and the account is deleted in a week.")
     return subject, html, text
 
 

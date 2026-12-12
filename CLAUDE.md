@@ -47,7 +47,7 @@ his dad and friends, but it should work for anyone. School breaks are optional, 
 ## How a sale is decided
 
 Google's own typical price and usual range for each exact trip: the fare is below the usual range, at
-least 30% under typical, and saves at least $150. A person's airline pick (Aiden's is Delta) decides which
+least 30% under typical. No dollar minimum since Dec 12, 2026 (was $150), so cheap US fares can count. A person's airline pick (Aiden's is Delta) decides which
 itineraries can trigger their sale alerts.
 
 Prices shown are one number per flight for everyone: `latestRows` in `web/src/board.js` keeps the latest check of

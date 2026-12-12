@@ -77,7 +77,7 @@ export async function landingPage(env, url, me) {
     <div class="steps">
       <div class="card"><div class="num">1</div><b>Watching ${fares.length} routes</b><p class="muted">Europe, Asia, Canada, beaches and more, across departure dates for the next several months.</p></div>
       <div class="card"><div class="num">2</div><b>Compared to normal</b><p class="muted">Each fare is checked against Google's typical price and 60-day history for that exact trip.</p></div>
-      <div class="card"><div class="num">3</div><b>Only real sales</b><p class="muted">Below the usual range, 30%+ off and $150+ saved. That's the bar for an email.</p></div>
+      <div class="card"><div class="num">3</div><b>Only real sales</b><p class="muted">Below the usual range and 30%+ off. That's the bar for an email.</p></div>
     </div>
     <p style="margin-top:12px"><a href="/how">More on how it works &rsaquo;</a></p>
 
@@ -159,7 +159,7 @@ export async function dealsPage(env, url, me) {
     <p class="muted small" style="margin-top:-4px">${sub}</p>
     ${list.length ? show(list, own) : `<div class="card empty muted">${empty}</div>`}`;
 
-  const SALE_RULE = "below the usual range, at least 30% under the typical price, and $150+ saved";
+  const SALE_RULE = "below the usual range and at least 30% under the typical price";
   let sections;
   if (airlines.length) {
     const label = esc(airlineLabel(airlines));
@@ -270,9 +270,8 @@ export async function aboutPage(env, me) {
     <h2>How it decides what's a sale</h2>
     <p>Every Google Flights search comes with Google's own read on that exact trip: a typical price, a usual price range and 60 days of price history. A fare counts as a sale only when it's:</p>
     <ul class="list">
-      <li>below the usual price range,</li>
-      <li>at least 30% under the typical price, and</li>
-      <li>at least $150 cheaper than typical.</li>
+      <li>below the usual price range, and</li>
+      <li>at least 30% under the typical price.</li>
     </ul>
     <p>That bar is high on purpose. Most weeks are quiet, so when you get an email it means something.</p>
 

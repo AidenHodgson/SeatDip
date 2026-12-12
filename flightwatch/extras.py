@@ -16,7 +16,7 @@ from . import airlines, checks
 log = logging.getLogger("flightwatch.extras")
 
 SALE_DROP = 30
-MIN_SAVINGS = 150
+MIN_SAVINGS = 0  # no dollar minimum since Dec 12, 2026
 MISTAKE_DROP = 55          # this far under typical, and well under Google's low range, looks like a mistake fare
 WEEKEND_PER_RUN = 6
 BOOKINGS_PER_RUN = 8

@@ -6,7 +6,8 @@ MIN_DAYS = 3              # ...spread over at least this many different days
 REALERT_DAYS = 7          # wait this long before re-sending a similar deal
 # (runs happen every few hours, so this also stops the same deal pinging you all day)
 REALERT_BETTER_PCT = 10   # unless the new price is this much lower
-MIN_SAVINGS = 150         # a sale must save at least this many dollars vs typical
+MIN_SAVINGS = 0           # no dollar minimum since Dec 12, 2026 (Aiden): 30% off is the bar, so cheap
+                          # US fares can count too
 
 
 def baseline(history, days_seen=MIN_DAYS):

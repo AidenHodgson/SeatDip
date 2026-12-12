@@ -134,4 +134,4 @@ export const SIGNUPS_PER_DAY = 40;
 
 // Same sale rule as the checker (flightwatch/deals.py)
 export const SALE_DROP = 30;
-export const MIN_SAVINGS = 150;
+export const MIN_SAVINGS = 0; // no dollar minimum since Dec 12, 2026: 30% off is the bar

@@ -5,7 +5,7 @@
 //   /weekends                 Friday to Sunday trips
 // Plus the cheapest-dates grid on each route page (routeCalendar).
 import { flightsUrl } from "./board.js";
-import { CITY, DEFAULT_ORIGIN, SIGNUP_ORIGINS, airlineName, regionOf } from "./data.js";
+import { CITY, DEFAULT_ORIGIN, MIN_SAVINGS, SIGNUP_ORIGINS, airlineName, regionOf } from "./data.js";
 import { HOLIDAYS, SCHOOLS, SCHOOL_KEYS, addDays, breakOn, breaksFor, isoToday } from "./schools.js";
 import { esc, money, niceDate, page } from "./ui.js";
 import { savedAll } from "./cache.js";
@@ -111,7 +111,7 @@ export async function calendarPage(env, url, me) {
   const tier = tiers(Object.values(best));
   const cheapTo = Object.fromEntries(Object.entries(byDay).map(([d, l]) => [d, l.reduce((a, b) => (b.price < a.price ? b : a)).destination]));
   if (!day) day = Object.entries(best).filter(([d]) => d >= today).sort((a, b) => a[1] - b[1])[0]?.[0] || null;
-  const sale = (f) => f.typical && f.range_low && f.price < f.range_low && (f.typical - f.price) / f.typical >= 0.3 && f.typical - f.price >= 150;
+  const sale = (f) => f.typical && f.range_low && f.price < f.range_low && (f.typical - f.price) / f.typical >= 0.3 && f.typical - f.price >= MIN_SAVINGS;
   const q = (o) => {
     const p = new URLSearchParams({ from: origin, school, m, ...o });
     if (!p.get("day")) p.delete("day");

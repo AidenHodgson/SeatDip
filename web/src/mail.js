@@ -121,7 +121,7 @@ export function welcomeEmail(name, link, routes, origin) {
        <p style="margin:18px 0 0"><b>What happens next</b></p>
        <ul style="padding-left:18px;margin:6px 0 0;color:#3a3a3e">
          <li>Seatdip checks your routes every hour.</li>
-         <li>You only get an email for a real sale: at least 30% and $150 under the usual price.</li>
+         <li>You only get an email for a real sale: at least 30% under the usual price.</li>
          <li>Your link is your login, so keep this email. You can also sign in with a code any time.</li></ul>`),
     text: `Welcome, ${name}.\n\nConfirm your email and turn on your alerts:\n${link}\n\nSeatdip is already watching ${routes} routes from ${origin}. You only get an email for a real sale. Your link is your login, so keep this email.`,
   };
