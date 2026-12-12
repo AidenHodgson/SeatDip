@@ -17,6 +17,7 @@ import { bookOrWait, trueCost } from "./cost.js";
 import { savedAll } from "./cache.js";
 import { checkCode, sendCode } from "./auth.js";
 import { chatApi, chatEnabled } from "./chat.js";
+import { nonstopRows } from "./checks.js";
 import { EXTRA_NAMES, MAP_EXTRA, deleteAccount, homeData, loadUser, userAction } from "./account.js";
 import { AIRLINES, AIRLINE_CODES, ALERT_MODES, NEARBY, NEARBY_SAVINGS, OTHER_PCTS, PACKS, SIGNUP_ORIGINS, WINDOWS } from "./data.js";
 import { FINDER_LENGTHS, VIBES, findTrips, readQuery } from "./finder.js";
@@ -79,7 +80,8 @@ async function handle(request, env, ctx, parts) {
     const user = airlineQ ? null : await bearer(request, env);
     const airlines = airlineQ === "ANY" ? [] : AIRLINE_CODES.has(airlineQ) ? [airlineQ]
       : (user?.airlines || "").split(",").filter((a) => AIRLINE_CODES.has(a));
-    let fares = bestPerRoute(from ? rows.filter((r) => r.origin === from) : rows, { airlines });
+    const pool = url.searchParams.get("nonstop") === "1" ? nonstopRows(rows) : rows;  // ?nonstop=1: nonstop flights only
+    let fares = bestPerRoute(from ? pool.filter((r) => r.origin === from) : pool, { airlines });
     if (region) fares = fares.filter((f) => f.region === region);
     return json({ checked_at: checkedAt, ...(airlines.length ? { your_airlines: airlines.map(airlineName) } : {}),
       fares: sortFares(fares, url.searchParams.get("sort") === "price" ? "price" : "deal").map(fareOut) });
@@ -169,7 +171,7 @@ async function handle(request, env, ctx, parts) {
       nearby: (user.nearby || "").split(",").filter(Boolean), nearby_options: (NEARBY[origin] || []).map(([c, h]) => ({ code: c, city: CITY[c] || c, hours: h })),
       nearby_savings: user.nearby_savings || 150, savings_options: NEARBY_SAVINGS,
       airlines: (user.airlines || "").split(",").filter(Boolean), airline_mode: user.airline_mode || "prefer", airline_options: AIRLINES.map(([code, name]) => ({ code, name })),
-      other_airlines_pct: user.other_airlines_pct ?? null, other_pct_options: OTHER_PCTS,
+      other_airlines_pct: user.other_airlines_pct ?? null, other_pct_options: OTHER_PCTS, nonstop_only: user.max_stops === 0,
       windows: (user.windows || "").split(",").filter(Boolean), window_options: WINDOWS.map(([key, name, sub]) => ({ key, name, sub })),
       alert_mode: user.alert_mode || "all", alert_mode_options: ALERT_MODES.map(([key, name, sub]) => ({ key, name, sub })),
       school: user.school, breaks_only: !!user.breaks_only, schools: SCHOOL_KEYS.map((k) => ({ key: k, name: SCHOOLS[k].name })),
@@ -189,7 +191,7 @@ async function handle(request, env, ctx, parts) {
         price: low[c]?.price ?? null, sale: !!low[c]?.sale })) });
   }
   // Same actions as the website's forms: add, pack/KEY, watch/ID, watch/ID/delete, watch/ID/toggle, alerts, digest,
-  // airlines (others_on, others_pct), alertprefs (window, alert_mode), nearby, school, home, booking-add, booking/ID/delete, budget-add, budget/ID/delete
+  // airlines (others_on, others_pct, stops_set + nonstop), alertprefs (window, alert_mode), nearby, school, home, booking-add, booking/ID/delete, budget-add, budget/ID/delete
   const act = p.match(/^action\/([a-z0-9/-]+)$/);
   if (act && method === "POST") {
     const form = new URLSearchParams();

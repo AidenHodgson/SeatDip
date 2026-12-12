@@ -40,7 +40,7 @@ export type Settings = {
   nearby_savings: number; savings_options: number[]; airlines: string[]; airline_mode: "prefer" | "only"; airline_options: { code: string; name: string }[];
   school: string | null; breaks_only: boolean; schools: { key: string; name: string }[]; packs: { key: string; name: string; blurb: string; count: number }[];
   // Dec 12, 2026 (missing from older servers, so optional)
-  other_airlines_pct?: number | null; other_pct_options?: number[];
+  other_airlines_pct?: number | null; other_pct_options?: number[]; nonstop_only?: boolean;
   windows?: string[]; window_options?: { key: string; name: string; sub: string }[];
   alert_mode?: "all" | "big" | "weekly"; alert_mode_options?: { key: "all" | "big" | "weekly"; name: string; sub: string }[];
 };
@@ -86,8 +86,8 @@ const post = <T,>(path: string, body: object) => call<T>(path, { method: "POST",
 
 export const api = {
   // airline: a code like DL to put that airline first, "any" for none, empty for the signed-in person's own
-  deals: (from?: string, airline?: string) => {
-    const q = [from ? `from=${from}` : "", airline ? `airline=${airline}` : ""].filter(Boolean).join("&");
+  deals: (from?: string, airline?: string, nonstop?: boolean) => {
+    const q = [from ? `from=${from}` : "", airline ? `airline=${airline}` : "", nonstop ? "nonstop=1" : ""].filter(Boolean).join("&");
     return call<Deals>(`deals${q ? `?${q}` : ""}`);
   },
   route: (pair: string) => call<RouteDetail>(`route/${pair}`),

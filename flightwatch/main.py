@@ -45,7 +45,7 @@ def load_watches(db):
                   u.nearby AS user_nearby, u.nearby_savings AS user_nearby_savings,
                   u.school AS user_school, u.breaks_only AS user_breaks_only,
                   u.windows AS user_windows, u.alert_mode AS user_alert_mode,
-                  u.other_airlines_pct AS user_other_pct
+                  u.other_airlines_pct AS user_other_pct, u.max_stops AS user_max_stops
            FROM watches w JOIN users u ON u.id = w.user_id
            WHERE w.active = 1 AND u.active = 1 AND u.confirmed = 1"""
     )
@@ -94,6 +94,8 @@ def pick_options(w, results, everyone=False):
     we checked, otherwise any airline. everyone=True skips the airline filter."""
     wanted = airlines.parse(w.get("user_airlines"))
     max_stops = w.get("max_stops")
+    if max_stops is None:
+        max_stops = w.get("user_max_stops")  # account-wide "nonstop only" (Dec 12, 2026)
     per_date = []
     for dep, ret, r in results:
         opts = r.get("options") or [{"price": r["price"], "airlines": [], "stops": None}]
@@ -396,14 +398,16 @@ def run(test=False, dry_run=False):
             ret = depart + timedelta(days=n)
             results.append((depart, ret, r))
             opts = r.get("options") or []
-            per_airline = {}
-            for o in opts:  # cheapest fare that includes each airline
+            per_airline, nonstop = {}, {}
+            for o in opts:  # cheapest fare that includes each airline, and the cheapest nonstop per airline
                 for a in set(o["airlines"]):
                     per_airline[a] = min(per_airline.get(a, o["price"]), o["price"])
+                    if o.get("stops") == 0:
+                        nonstop[a] = min(nonstop.get(a, o["price"]), o["price"])
             fares.append(checks.fare(depart.isoformat(), ret.isoformat(), r["price"],
                                      r.get("typical"), r.get("range_low"), r.get("range_high"),
                                      ",".join(dict.fromkeys(opts[0]["airlines"])) if opts else None,
-                                     opts[0]["stops"] if opts else None, per_airline))
+                                     opts[0]["stops"] if opts else None, per_airline, nonstop))
         # The whole check is one row (about 5 rows written with its indexes, whatever the number of
         # dates). D1's free plan allows 100,000 rows written a day for the account; see checks.py.
         complete = len(fares) >= COMPLETE_SHARE * len(plan)

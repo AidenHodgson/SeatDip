@@ -601,3 +601,16 @@ def test_roundup_email_lists_the_weeks_sales():
     sales = [{"origin": "ATL", "destination": "CUN", "price": 289, "depart_date": "2027-03-07"}]
     subject, html, text = digest.render(user, {"runs": 5, "prices": 10, "last": None}, sales, [], "Sunday", "https://seatdip.com/u/x")
     assert subject == "1 sale this week" and "Cancun" in text.replace("ú", "u") and "$289" in html
+
+
+def test_account_nonstop_only_skips_connecting_sales(monkeypatch):
+    db = FakeD1(); _setup(db, None)
+    db.execute("UPDATE users SET max_stops = 0")
+    # OptionsChecker's fares all have 1 stop: on sale, but not nonstop
+    assert _run(monkeypatch, db, OptionsChecker(aa=900, dl=None)) == []
+
+
+def test_checks_store_nonstop_prices():
+    from flightwatch import checks
+    f = checks.fare("2027-01-10", "2027-01-17", 500, airline_prices={"DL": 500}, nonstop_prices={"DL": 620})
+    assert f[9] == {"DL": 620}

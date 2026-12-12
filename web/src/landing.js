@@ -1,5 +1,6 @@
 // Public pages: landing, deals, how it works. Browsing never needs an account.
 import { bestPerRoute, fareCard, latestRows, sortFares, splitByAirline } from "./board.js";
+import { nonstopRows } from "./checks.js";
 import { AIRLINES, AIRLINE_CODES, CITY, DEFAULT_ROUTES, PACKS, REGIONS, SIGNUP_ORIGINS, airlineName } from "./data.js";
 import { ago, esc, money, page } from "./ui.js";
 
@@ -114,11 +115,12 @@ export async function dealsPage(env, url, me) {
   const region = REGIONS.some(([r]) => r === params.get("region")) ? params.get("region") : "all";
   const view = params.get("view") === "list" ? "list" : "cards";
   const best = params.get("best") === "1";
+  const nonstop = params.get("nonstop") === "1";  // nonstop flights only (Dec 12, 2026)
   // Airlines to put first: ?airline=DL, ?airline=any for none, else the signed-in person's own
   const myAirlines = (me?.airlines || "").split(",").filter((a) => AIRLINE_CODES.has(a));
   const airlineQ = (params.get("airline") || "").toUpperCase();
   const airlines = airlineQ === "ANY" ? [] : AIRLINE_CODES.has(airlineQ) ? [airlineQ] : myAirlines;
-  const fares = sortFares(bestPerRoute(rows, { airlines }), "deal");
+  const fares = sortFares(bestPerRoute(nonstop ? nonstopRows(rows) : rows, { airlines }), "deal");
   const origins = [...new Set(fares.map((f) => f.origin))].sort();
   // Signed in: start on your home airport. "from=any" shows every airport.
   const fromQ = (params.get("from") || "").toUpperCase();
@@ -126,12 +128,12 @@ export async function dealsPage(env, url, me) {
   const from = origins.includes(fromQ) ? fromQ : origins.includes(mine) ? mine : "";
 
   // Every link on the page keeps the other choices
-  const state = { region, from: from || (me ? "any" : ""), view, airline: airlineQ === "ANY" ? "any" : AIRLINE_CODES.has(airlineQ) ? airlineQ : "", best };
+  const state = { region, from: from || (me ? "any" : ""), view, airline: airlineQ === "ANY" ? "any" : AIRLINE_CODES.has(airlineQ) ? airlineQ : "", best, nonstop };
   const link = (change = {}) => {
     const s = { ...state, ...change };
     return `/deals?${new URLSearchParams({
       ...(s.region !== "all" ? { region: s.region } : {}), ...(s.from ? { from: s.from } : {}), ...(s.view === "list" ? { view: "list" } : {}),
-      ...(s.airline ? { airline: s.airline } : {}), ...(s.best ? { best: "1" } : {}) })}`;
+      ...(s.airline ? { airline: s.airline } : {}), ...(s.best ? { best: "1" } : {}), ...(s.nonstop ? { nonstop: "1" } : {}) })}`;
   };
 
   // A route counts as a deal if its cheapest fare is one, or its fare on your airlines is
@@ -193,7 +195,7 @@ export async function dealsPage(env, url, me) {
     <section class="glass panel" style="border-radius:26px;padding:18px 24px;margin-bottom:16px">
       <div class="row between"><div><div class="small muted">Deals &middot; ${from ? `from ${esc(CITY[from] || from)}` : "from every airport"}${airlines.length ? ` &middot; ${esc(airlineLabel(airlines))} first` : ""} &middot; updated ${ago(checkedAt)}</div>
         <h1 style="font-size:24px;margin:4px 0 0">${s.length} routes on sale${s[0] ? `. ${esc(CITY[s[0].destination] || s[0].destination)} has the biggest drop at ${s[0].pct}% under normal.` : " right now."}</h1></div>
-        <div class="row" style="gap:6px"><a class="pill${best ? " on" : ""}" href="${link({ best: !best })}" title="Only real sales, nothing that's just close">Best deals only</a>
+        <div class="row" style="gap:6px"><a class="pill${best ? " on" : ""}" href="${link({ best: !best })}" title="Only real sales, nothing that's just close">Best deals only</a><a class="pill${nonstop ? " on" : ""}" href="${link({ nonstop: !nonstop })}" title="Only nonstop flights">Nonstop only</a>
           <span style="width:6px"></span>
           <a class="pill${view === "cards" ? " on" : ""}" href="${link({ view: "cards" })}">Cards</a><a class="pill${view === "list" ? " on" : ""}" href="${link({ view: "list" })}">List</a></div></div>
     </section>

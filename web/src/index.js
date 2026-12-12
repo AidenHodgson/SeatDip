@@ -411,10 +411,11 @@ async function signup(request, env, ctx) {
   const token = randomToken();
   const r = await env.DB.prepare(
     `INSERT INTO users (name, email, token, confirmed, source, digest, vibes, school, breaks_only, airlines, airline_mode, nearby,
-                        windows, alert_mode, other_airlines_pct)
-     VALUES (?, ?, ?, 0, 'signup', ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`
+                        windows, alert_mode, other_airlines_pct, max_stops)
+     VALUES (?, ?, ?, 0, 'signup', ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(name, email, token, form.get("digest") ? 1 : 0, vibes.join(",") || null, school,
-    airlines.join(",") || null, airlines.length ? "only" : "prefer", nearby.join(",") || null, windows, mode, otherPct).run();
+    airlines.join(",") || null, airlines.length ? "only" : "prefer", nearby.join(",") || null, windows, mode, otherPct,
+    form.get("nonstop") ? 0 : null).run();
   const userId = r.meta.last_row_id;
   const watchInsert = ([d, lo, hi]) => env.DB.prepare("INSERT INTO watches (user_id, origin, destination, min_nights, max_nights) VALUES (?, ?, ?, ?, ?)").bind(userId, origin, d, lo, hi);
   const nightsFor = (c) => [c, ...(NIGHTS[regionOf(c)] || NIGHTS.other)];

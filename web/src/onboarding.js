@@ -62,6 +62,7 @@ export function startPage(url, signupsOpen) {
           <label class="inline" style="margin-top:14px"><input type="checkbox" name="others_on" value="1">
             <span>Also tell me about other airlines' sales when they're at least
             <select name="others_pct" style="display:inline-block;width:auto;margin:0 4px">${OTHER_PCTS.map((n) => `<option value="${n}"${n === 40 ? " selected" : ""}>${n}%</option>`).join("")}</select> off</span></label>
+          <label class="inline" style="margin-top:10px"><input type="checkbox" name="nonstop" value="1"> <span>Nonstop flights only</span></label>
         </section>
         <section class="step" data-step="5">
           <p class="eyebrow">Step 5 of 6</p>

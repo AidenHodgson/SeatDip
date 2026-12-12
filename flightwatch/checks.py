@@ -17,10 +17,11 @@ FIELDS = ("depart_date", "return_date", "price", "typical", "range_low", "range_
 
 
 def fare(depart, ret, price, typical=None, range_low=None, range_high=None,
-         airline=None, stops=None, airline_prices=None):
-    """One fare as stored in a check. airline_prices is a dict like {"DL": 980} or None."""
+         airline=None, stops=None, airline_prices=None, nonstop_prices=None):
+    """One fare as stored in a check. airline_prices is a dict like {"DL": 980} or None.
+    nonstop_prices (since Dec 12, 2026): the cheapest nonstop fare per airline, like {"DL": 1050}, or None."""
     return [str(depart), str(ret), price, typical, range_low, range_high, airline, stops,
-            airline_prices or None]
+            airline_prices or None, nonstop_prices or None]
 
 
 def _nights(f):

@@ -4,6 +4,7 @@
 //   /u/<token>/routes    add, edit and remove routes, route packs
 //   /u/<token>/settings  alerts, check-in email, airlines, sign out on this device
 
+import { nonstopRows } from "./checks.js";
 import { bestPerRoute, fareCard, latestRows, sortFares, mineNote } from "./board.js";
 import {
   AIRLINES, AIRLINE_CODES, AIRPORTS, CABINS, CABIN_NAMES, CITY, DEFAULT_ORIGIN, DEFAULT_ROUTES,
@@ -216,14 +217,16 @@ export async function accountFares(env, user, base, url, msg) {
   const wantedList = (user.airlines || "").split(",").filter(Boolean);
   const aParam = (url.searchParams.get("airline") || "").toUpperCase();
   const only = aParam === "MINE" && wantedList.length ? wantedList : AIRLINE_CODES.has(aParam) ? [aParam] : null;
-  const { fares, checkedAt } = await loadUser(env, user, only);
+  const nonstop = url.searchParams.get("nonstop") === "1";
+  const { fares, checkedAt } = await loadUser(env, user, only, nonstop);
   const sort = url.searchParams.get("sort") === "price" ? "price" : "deal";
   const region = url.searchParams.get("region") || "all";
-  const aq = only ? `&airline=${aParam === "MINE" ? "mine" : aParam}` : "";
+  const aq = (only ? `&airline=${aParam === "MINE" ? "mine" : aParam}` : "") + (nonstop ? "&nonstop=1" : "");
   const airlineBar = `<form method="get" action="${base}/fares" class="filters" style="align-items:center">
-      <input type="hidden" name="region" value="${esc(region)}"><input type="hidden" name="sort" value="${sort}">
-      <a class="pill${!only ? " on" : ""}" href="${base}/fares?region=${region}&sort=${sort}">All airlines</a>
-      ${wantedList.length ? `<a class="pill${aParam === "MINE" ? " on" : ""}" href="${base}/fares?region=${region}&sort=${sort}&airline=mine">Your airlines</a>` : ""}
+      <input type="hidden" name="region" value="${esc(region)}"><input type="hidden" name="sort" value="${sort}">${nonstop ? '<input type="hidden" name="nonstop" value="1">' : ""}
+      <a class="pill${!only ? " on" : ""}" href="${base}/fares?region=${region}&sort=${sort}${nonstop ? "&nonstop=1" : ""}">All airlines</a>
+      ${wantedList.length ? `<a class="pill${aParam === "MINE" ? " on" : ""}" href="${base}/fares?region=${region}&sort=${sort}&airline=mine${nonstop ? "&nonstop=1" : ""}">Your airlines</a>` : ""}
+      <a class="pill${nonstop ? " on" : ""}" href="${base}/fares?region=${region}&sort=${sort}${only ? `&airline=${aParam === "MINE" ? "mine" : aParam}` : ""}${nonstop ? "" : "&nonstop=1"}">Nonstop only</a>
       <select name="airline" aria-label="Filter by airline" onchange="this.form.submit()" style="width:auto"><option value="">One airline...</option>${AIRLINES.map(([c, n]) => `<option value="${c}"${aParam === c ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
       <noscript><button class="small">Filter</button></noscript></form>`;
   const counts = Object.fromEntries(REGIONS.map(([r]) => [r, 0]));
@@ -489,6 +492,8 @@ export async function accountSettings(env, user, base, msg) {
             <div class="seg"><label><input type="radio" name="mode" value="only"${mode === "only" ? " checked" : ""}><span>Only these</span></label><label><input type="radio" name="mode" value="prefer"${mode !== "only" ? " checked" : ""}><span>Prefer these</span></label></div>
             <label class="inline small"><input type="checkbox" name="others_on" value="1"${user.other_airlines_pct ? " checked" : ""}> <span>With "Only these", also tell me about other airlines' sales at
               <select name="others_pct" aria-label="How far off" style="display:inline-block;width:auto;margin:0 4px">${OTHER_PCTS.map((n) => `<option value="${n}"${n === (user.other_airlines_pct || 40) ? " selected" : ""}>${n}%</option>`).join("")}</select> off or more</span></label>
+            <input type="hidden" name="stops_set" value="1">
+            <label class="inline small"><input type="checkbox" name="nonstop" value="1"${user.max_stops === 0 ? " checked" : ""}> <span>Nonstop flights only (alerts and your home page)</span></label>
             <button class="savebtn">Save airlines</button>
           </form>
         </section>
@@ -525,9 +530,10 @@ export async function deleteAccount(env, user) {
   ]);
 }
 
-export async function loadUser(env, user, onlyAirlines = null) {
+export async function loadUser(env, user, onlyAirlines = null, nonstop = user.max_stops === 0) {
   const { results: watches } = await env.DB.prepare("SELECT * FROM watches WHERE user_id = ? ORDER BY id").bind(user.id).all();
-  const { rows, checkedAt } = await latestRows(env);
+  const { rows: allRows, checkedAt } = await latestRows(env);
+  const rows = nonstop ? nonstopRows(allRows) : allRows;
   const wanted = (user.airlines || "").split(",").filter(Boolean);
   const active = new Set(watches.filter((w) => w.active).map((w) => `${w.origin}-${w.destination}-${w.cabin}`));
   const near = new Set((user.nearby || "").split(",").filter(Boolean));
@@ -757,8 +763,10 @@ export async function userAction(env, user, action, form) {
     // A form without others_pct (older app builds, the connector) keeps the current bar
     const pct = !form.has("others_pct") ? (user.other_airlines_pct ?? null)
       : form.get("others_on") && OTHER_PCTS.includes(parseInt(form.get("others_pct"), 10)) ? parseInt(form.get("others_pct"), 10) : null;
-    await env.DB.prepare("UPDATE users SET airlines = ?, airline_mode = ?, other_airlines_pct = ? WHERE id = ?")
-      .bind(picked.length ? picked.join(",") : null, mode, pct, user.id).run();
+    // stops_set marks a form that has the nonstop box; others (older app builds) keep the current setting
+    const stops = form.has("stops_set") ? (form.get("nonstop") ? 0 : null) : (user.max_stops ?? null);
+    await env.DB.prepare("UPDATE users SET airlines = ?, airline_mode = ?, other_airlines_pct = ?, max_stops = ? WHERE id = ?")
+      .bind(picked.length ? picked.join(",") : null, mode, pct, stops, user.id).run();
     return picked.length ? `Airlines saved: ${picked.map(airlineName).join(", ")}` : "Any airline now counts";
   }
   const { results: mine } = await env.DB.prepare("SELECT origin, destination FROM watches WHERE user_id = ?").bind(user.id).all();

@@ -9,9 +9,9 @@ import { c, font } from "@/lib/theme";
 
 type Mode = "all" | "big" | "weekly";
 type Draft = { home: string; nearby: string[]; savings: number; airlines: string[]; mode: "prefer" | "only"; school: string;
-  other: number | null; windows: string[]; alertMode: Mode };
+  other: number | null; windows: string[]; alertMode: Mode; nonstop: boolean };
 const fromSettings = (s: Settings): Draft => ({ home: s.home, nearby: s.nearby, savings: s.nearby_savings, airlines: s.airlines, mode: s.airline_mode, school: s.school || "",
-  other: s.other_airlines_pct ?? null, windows: s.windows?.length ? s.windows : ["any"], alertMode: s.alert_mode || "all" });
+  other: s.other_airlines_pct ?? null, windows: s.windows?.length ? s.windows : ["any"], alertMode: s.alert_mode || "all", nonstop: !!s.nonstop_only });
 const same = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
 
 export default function You() {
@@ -52,8 +52,9 @@ export default function You() {
     try {
       if (d.home !== o.home) await api.act("home", { origin: d.home });
       if (JSON.stringify([d.nearby, d.savings]) !== JSON.stringify([o.nearby, o.savings])) await api.act("nearby", { airport: d.nearby, savings: d.savings });
-      if (JSON.stringify([d.airlines, d.mode, d.other]) !== JSON.stringify([o.airlines, o.mode, o.other]))
-        await api.act("airlines", { airline: d.airlines, mode: d.mode, others_on: d.other ? "1" : "", others_pct: String(d.other || 40) });
+      if (JSON.stringify([d.airlines, d.mode, d.other, d.nonstop]) !== JSON.stringify([o.airlines, o.mode, o.other, o.nonstop]))
+        await api.act("airlines", { airline: d.airlines, mode: d.mode, others_on: d.other ? "1" : "", others_pct: String(d.other || 40),
+          ...(s.nonstop_only !== undefined ? { stops_set: "1", nonstop: d.nonstop ? "1" : "" } : {}) });
       if (JSON.stringify([d.windows, d.alertMode]) !== JSON.stringify([o.windows, o.alertMode])) await api.act("alertprefs", { window: d.windows, alert_mode: d.alertMode });
       if (d.school !== o.school) await api.act("school", { school: d.school, breaks_only: s.breaks_only ? "1" : "" });
       toast.show("Changes saved");
@@ -91,6 +92,9 @@ export default function You() {
                 {s.other_pct_options.map((n) => <Pill key={n} small label={`${n}% off`} on={d.other === n} onPress={() => setD({ ...d, other: n })} />)}
               </Pills>
             </> : null}
+            {s.nonstop_only !== undefined ? <View style={{ marginTop: 12 }}><Pills>
+              <Pill small label="Nonstop only" on={d.nonstop} onPress={() => setD({ ...d, nonstop: !d.nonstop })} />
+            </Pills></View> : null}
           </Glass>
           {s.window_options && s.alert_mode_options ? <Glass>
             <H2>When and how often</H2>

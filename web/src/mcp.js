@@ -336,6 +336,7 @@ const tools = [
       other_airlines_pct: { type: ["integer", "null"], enum: [30, 40, 50, 60, null] },
       travel_windows: { type: "array", items: { type: "string", enum: ["summer", "winter", "spring", "weekends", "any"] } },
       alert_mode: { type: "string", enum: ["all", "big", "weekly"] },
+      nonstop_only: { type: "boolean", description: "Only alert on, and show on home, nonstop flights" },
       school: { type: ["string", "null"], enum: [...SCHOOL_KEYS, null], description: "null clears it" },
       breaks_only: { type: "boolean", description: "Only alert on dates during school breaks" },
       nearby_airports: { type: "array", items: AIRPORT },
@@ -347,11 +348,12 @@ const tools = [
       if (a.sale_emails !== undefined && a.sale_emails !== !!u().active) out.push(await act(c, "alerts"));
       if (a.checkin_emails !== undefined && a.checkin_emails !== !!u().digest) out.push(await act(c, "digest"));
       if (a.home_airport) out.push(await act(c, "home", { origin: code(a.home_airport, "home_airport") }));
-      if (a.airlines !== undefined || a.airline_mode !== undefined || a.other_airlines_pct !== undefined) {
+      if (a.airlines !== undefined || a.airline_mode !== undefined || a.other_airlines_pct !== undefined || a.nonstop_only !== undefined) {
         const list = a.airlines !== undefined ? a.airlines.map(up) : (u().airlines || "").split(",").filter(Boolean);
         const pct = a.other_airlines_pct !== undefined ? a.other_airlines_pct : u().other_airlines_pct;
         out.push(await act(c, "airlines", { airline: list, mode: a.airline_mode || u().airline_mode || "prefer",
-          others_on: pct ? "1" : "", others_pct: String(pct || 40) }));
+          others_on: pct ? "1" : "", others_pct: String(pct || 40), stops_set: "1",
+          nonstop: (a.nonstop_only !== undefined ? a.nonstop_only : u().max_stops === 0) ? "1" : "" }));
       }
       if (a.travel_windows !== undefined || a.alert_mode !== undefined) {
         out.push(await act(c, "alertprefs", {

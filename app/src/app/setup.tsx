@@ -34,6 +34,7 @@ export default function Setup() {
   const [school, setSchool] = useState("");
   const [airlines, setAirlines] = useState<string[]>([]);
   const [other, setOther] = useState<number | null>(40);
+  const [nonstop, setNonstop] = useState(false);
   const [mode, setMode] = useState<"all" | "big" | "weekly">("all");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -60,7 +61,7 @@ export default function Setup() {
     try {
       const r = await signUp({ flow: "start", name: name.trim(), email: email.trim(), origin: home, nearby_on: "1", school,
         dest: dests.filter((d) => d !== home), window: windows, airline: airlines, alert_mode: mode,
-        ...(airlines.length && other ? { others_on: "1", others_pct: String(other) } : {}) });
+        ...(airlines.length && other ? { others_on: "1", others_pct: String(other) } : {}), ...(nonstop ? { nonstop: "1" } : {}) });
       if (!r.ok) { setNote(r.message); setBusy(false); return; }
       await api.sendCode(email.trim()).catch(() => null);
       router.replace({ pathname: "/signin", params: { email: email.trim(), sent: "1" } });
@@ -95,6 +96,7 @@ export default function Setup() {
             {[30, 40, 50, 60].map((n) => <Pill key={n} small label={`${n}% off`} on={other === n} onPress={() => setOther(n)} />)}
           </Pills>
         </> : null}
+        <Pills><Pill small label="Nonstop flights only" on={nonstop} onPress={() => setNonstop(!nonstop)} /></Pills>
       </View> : null}
       {step === 4 ? <View style={{ gap: 8 }}>{MODES.map(([k, n, sub]) => <Pressable key={k} onPress={() => setMode(k)}
         style={{ padding: 14, borderRadius: 14, borderWidth: 1, borderColor: mode === k ? c.sale : "rgba(255,255,255,0.12)", backgroundColor: mode === k ? "rgba(159,227,196,0.10)" : "transparent" }}>

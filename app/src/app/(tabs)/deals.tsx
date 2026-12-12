@@ -34,13 +34,14 @@ export default function Deals() {
   const [best, setBest] = useState(false);
   // Airline filter (Dec 12, 2026): your airlines by default, any airline, or one airline
   const [airline, setAirline] = useState("");
+  const [nonstop, setNonstop] = useState(false);
   // Signed in: start from your home airport (from your routes). Otherwise every airport.
   // The server puts your airlines' fares on each route when you've picked airlines.
   const { data, load } = useLoad(async () => {
     const home = signedIn ? (await api.home().catch(() => null))?.home : undefined;
-    const r = await api.deals(!anywhere && home ? home : undefined, airline || undefined);
+    const r = await api.deals(!anywhere && home ? home : undefined, airline || undefined, nonstop);
     return { ...r, home };
-  }, [signedIn, anywhere, airline]);
+  }, [signedIn, anywhere, airline, nonstop]);
   const all = useMemo(() => data?.fares || [], [data]);
   const mine = data?.your_airlines?.length ? data.your_airlines : null;
   const routeDeal = (f: Fare) => isDeal(best, f.sale, f.pct_off) || (!!mine && !!f.on_your_airlines && isDeal(best, f.on_your_airlines.sale, f.on_your_airlines.pct_off));
@@ -82,7 +83,10 @@ export default function Deals() {
         <Pill small label="Best deals" on={best} onPress={() => setBest(!best)} />
         {data?.home ? <Pill small label={anywhere ? "Anywhere" : `From ${data.home}`} on={!anywhere} onPress={() => setAnywhere(!anywhere)} /> : null}
       </View>
-      <Pills>{AIRLINE_FILTERS.filter(([k]) => k || signedIn).map(([k, n]) => <Pill key={k || "mine"} small label={n} on={airline === k} onPress={() => setAirline(k)} />)}</Pills>
+      <Pills>
+        <Pill small label="Nonstop" on={nonstop} onPress={() => setNonstop(!nonstop)} />
+        {AIRLINE_FILTERS.filter(([k]) => k || signedIn).map(([k, n]) => <Pill key={k || "mine"} small label={n} on={airline === k} onPress={() => setAirline(k)} />)}
+      </Pills>
       <Pills>{regions.map(([k, n]) => <Pill key={k} small label={n} on={region === k} onPress={() => setRegion(k)} />)}</Pills>
       {!data ? <Empty>Loading deals...</Empty>
         : mine ? <>
