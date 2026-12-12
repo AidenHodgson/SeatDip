@@ -166,8 +166,10 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
 
 ## Gotchas
 
-- **D1's free plan allows 5 million rows read a day for the whole Cloudflare account** (Basecamp's database
-  shares it). Going over blocks every read until midnight UTC; it happened Dec 1, 2026. The board
+- **Workers Paid since Dec 12, 2026** ($5 a month, Aiden's call): D1 now includes 25 billion rows read and 50 million
+  rows written a month for the account (Basecamp shares it), then charges per million, so limits no longer block the
+  site but waste still costs money. The habits below stay. Before Dec 12 the free plan's 5 million reads a day
+  blocked every read until midnight UTC (Dec 1, 4 and 8, 2026). The board
   (`latestRows`) is cached in KV `CACHE_KV`. Every other heavy page query goes through `saved`/`savedAll` in
   `web/src/cache.js`: the result is saved as one row in `snapshots` (migrations/0007) and reused until its
   version changes (`"day"` for history stats, `"prices"` for today's prices, the route's newest check time for
@@ -178,8 +180,7 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
   read about 27,000 rows per query from ATL and used up the 5 million daily reads by 8am ET on Dec 4, 2026.
   Keep `price_rows_origin`/`_dest`/`_route` for history (trends, month lows). Run the `d1-usage.yml` Action to see
   which queries read and write the most.
-- **D1's free plan also allows 100,000 rows written a day for the account** (shared with Basecamp). Each
-  index adds a written row. Writes were blocked Dec 3, 2026 at 3:51pm ET, so since Dec 4 fares are saved
+- **Writes:** the free plan's 100,000 rows written a day blocked writes on Dec 3, 2026. Each index adds a written row. Writes were blocked Dec 3, 2026 at 3:51pm ET, so since Dec 4 fares are saved
   **one row per route check** in `checks` (`fares` is a JSON list of `[depart_date, return_date, price,
   typical, range_low, range_high, airline, stops, {airline: price}]`): about 5 rows written per check
   instead of ~85. `prices` (one row per fare) is legacy and no longer written; drop it once nothing needs it.
@@ -193,6 +194,13 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
     per UTC day (`settings` key `writes:YYYY-MM-DD`), stopping at `WRITE_BUDGET` (60,000, or the env).
   - Think twice before adding an index to a table that gets lots of inserts (`checks`, `radar`, `explore`),
     and check `meta.rows_written`.
+- **Google is now the real limit on how many routes we check**, not D1. Each full check is about 18 Google Flights
+  searches; `ROUTES_PER_RUN` (25) watched routes a run, hourly. Add routes in steps and watch for 429s.
+- **Seeded routes** (`flightwatch/seeds.py`, Dec 12, 2026): 17 popular destinations, mostly US cities, from the 10
+  busiest US airports, checked about once a day with one trip length so their route pages have prices. They only use
+  room watched routes leave in a run (`SEEDS_PER_RUN`, 8), never alert, and `route_state.last_reason = 'seed'`.
+  `SEEDS=0` turns them off. Rule Aiden agreed: an airport is fully watched once a real user picks it as home; later,
+  route pages with about 20 real human views a week should move up to the faster schedule.
 - GitHub's scheduled crons run late or skip, so anything time-sensitive is started by the Worker cron or
   uses several cron times plus once-per-day logic in the script (see `digest.yml`).
 - `fli` scrapes Google Flights. If Google changes, checks fail until `fli` updates.
