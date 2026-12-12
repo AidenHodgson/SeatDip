@@ -536,3 +536,68 @@ def test_seeds_skip_routes_people_already_watch():
     picked = seeds.pick({("ATL", "LAX", "ECONOMY")}, {}, lambda last: 0, limit=1000)
     assert ("ATL", "LAX") not in {(w["origin"], w["destination"]) for w in picked}
     assert len(picked) == len(seeds.routes()) - 1
+
+
+# ---- Dec 12, 2026: strict airlines with an editable bar for others, alert modes, travel windows ----
+
+def test_strict_airline_ignores_other_airline_below_its_bar(monkeypatch):
+    db = FakeD1(); _setup(db, "DL", "only")
+    db.execute("UPDATE users SET other_airlines_pct = 50")
+    # American $900 vs typical $1,600 is 44% off: a sale, but under the 50% bar for other airlines
+    assert _run(monkeypatch, db, OptionsChecker(aa=900, dl=1500)) == []
+
+
+def test_strict_airline_alerts_other_airline_past_its_bar(monkeypatch):
+    db = FakeD1(); _setup(db, "DL", "only")
+    db.execute("UPDATE users SET other_airlines_pct = 40")
+    sent = _run(monkeypatch, db, OptionsChecker(aa=900, dl=1500))  # 44% off on American
+    assert len(sent) == 1 and "American" in sent[0][3]
+
+
+def test_strict_airline_without_box_never_alerts_others(monkeypatch):
+    db = FakeD1(); _setup(db, "DL", "only")
+    assert _run(monkeypatch, db, OptionsChecker(aa=500, dl=None)) == []  # 69% off, still not Delta
+
+
+def test_big_mode_skips_sales_under_40(monkeypatch):
+    db = FakeD1(); _setup(db, None)
+    db.execute("UPDATE users SET alert_mode = 'big'")
+    assert _run(monkeypatch, db, OptionsChecker(aa=1050, dl=None)) == []  # 34% off
+    db2 = FakeD1(); _setup(db2, None)
+    db2.execute("UPDATE users SET alert_mode = 'big'")
+    assert len(_run(monkeypatch, db2, OptionsChecker(aa=900, dl=None))) == 1  # 44% off
+
+
+def test_weekly_mode_saves_sales_without_emailing(monkeypatch):
+    db = FakeD1(); _setup(db, None)
+    db.execute("UPDATE users SET alert_mode = 'weekly'")
+    assert _run(monkeypatch, db, OptionsChecker(aa=900, dl=None)) == []
+    assert db.query("SELECT COUNT(*) AS n FROM alerts")[0]["n"] == 1  # held for the Sunday roundup
+
+
+def test_travel_windows_filter_dates():
+    from datetime import date
+    from flightwatch import travel
+    assert travel.fits("summer", date(2027, 6, 5), date(2027, 6, 12))
+    assert not travel.fits("summer", date(2027, 2, 5), date(2027, 2, 12))
+    assert travel.fits("winter", date(2026, 12, 20), date(2026, 12, 27))
+    assert travel.fits("winter", date(2027, 1, 2), date(2027, 1, 8))
+    assert travel.fits("spring", date(2027, 3, 7), date(2027, 3, 14))
+    assert travel.fits("weekends", date(2027, 2, 4), date(2027, 2, 7))   # Thursday to Sunday
+    assert not travel.fits("weekends", date(2027, 2, 1), date(2027, 2, 4))  # Monday out
+    assert travel.fits("", date(2027, 2, 5), date(2027, 2, 12)) and travel.fits("any,summer", date(2027, 2, 5), date(2027, 2, 12))
+
+
+def test_windows_block_alerts_outside_them(monkeypatch):
+    db = FakeD1(); _setup(db, None)
+    db.execute("UPDATE users SET windows = 'weekends'")
+    # the watch's trips are 5 to 10 nights, so none fit a long weekend: no email
+    assert _run(monkeypatch, db, OptionsChecker(aa=900, dl=None)) == []
+
+
+def test_roundup_email_lists_the_weeks_sales():
+    from flightwatch import digest
+    user = {"name": "Iago", "alert_mode": "weekly"}
+    sales = [{"origin": "ATL", "destination": "CUN", "price": 289, "depart_date": "2027-03-07"}]
+    subject, html, text = digest.render(user, {"runs": 5, "prices": 10, "last": None}, sales, [], "Sunday", "https://seatdip.com/u/x")
+    assert subject == "1 sale this week" and "Cancun" in text.replace("ú", "u") and "$289" in html

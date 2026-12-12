@@ -60,6 +60,8 @@ def _when(utc_text):
 
 
 def render(user, runs, sales, closest, since_label, manage_url):
+    if (user.get("alert_mode") or "all") == "weekly":
+        return render_roundup(user, sales, manage_url)
     n_runs = runs["runs"] or 0
     if n_runs == 0:
         subject = "Seatdip hasn't checked prices lately"
@@ -113,6 +115,33 @@ def render(user, runs, sales, closest, since_label, manage_url):
     return subject, html, text
 
 
+def render_roundup(user, sales, manage_url):
+    """Sunday roundup for people who picked one email a week instead of instant alerts (Dec 12, 2026).
+    The checker saves their sales in `alerts` without emailing; this lists the week's."""
+    from .mailer import LINE, MUTED, SALE, button, layout, panel
+    n = len(sales)
+    subject = f"{n} sale{'s' if n != 1 else ''} this week" if n else "No sales this week"
+    headline = subject + (" on your routes" if n else "")
+    lines = [f"{city(s['origin'])} to {city(s['destination'])}: ${s['price']:,} (leaving {mailer._nice_date(s['depart_date'])})"
+             for s in sales]
+    text = (f"Hi {user['name']},\n\n{headline}.\n\n" + ("\n".join("- " + x for x in lines) + "\n\n" if lines else
+            "Nothing hit 30% off on your places and dates this week. That's normal: real sales are rare.\n\n")
+            + "Prices are round trip per person and can change before you book."
+            + (f"\n\nChange places, dates or how often: {manage_url}" if manage_url else ""))
+    rows = "".join(
+        f"<tr><td style='padding:10px 0;border-top:1px solid {LINE}'><b>{city(x['origin'])} to {city(x['destination'])}</b>"
+        f"<div style='font-size:12px;color:{MUTED}'>Leaving {mailer._nice_date(x['depart_date'])}</div></td>"
+        f"<td align='right' style='padding:10px 0;border-top:1px solid {LINE}'><b style='color:{SALE}'>${x['price']:,}</b></td></tr>"
+        for x in sales)
+    inner = panel(
+        (f"<table role='presentation' width='100%' cellpadding='0' cellspacing='0'>{rows}</table>" if sales
+         else f"<div style='color:{MUTED}'>Nothing hit 30% off on your places and dates this week. That's normal: real sales are rare.</div>")
+        + (f"<div style='margin-top:16px'>{button(manage_url + '/fares', 'See all your fares')}</div>" if manage_url else ""))
+    html = layout(headline, headline, f"Your Sunday roundup, {user['name']}.", inner, manage_url,
+                  "You chose one roundup a week instead of instant alerts. Change it in your settings anytime.")
+    return subject, html, text
+
+
 def run(force=False):
     now = datetime.now(NY)
     if not force and (now.weekday() not in DAYS or now.hour < SEND_HOUR):
@@ -121,15 +150,20 @@ def run(force=False):
     db = D1()
     today = now.date().isoformat()
     site = os.environ.get("SITE_URL", "").strip().rstrip("/")
-    users = db.query("SELECT * FROM users WHERE active = 1 AND digest = 1")
+    sunday = now.weekday() == 6
+    # Check-ins go to people with digest on; Sunday roundups to people who picked weekly alerts
+    users = db.query("SELECT * FROM users WHERE active = 1 AND (digest = 1 OR alert_mode = 'weekly')")
     failed = []
     for u in users:
+        weekly = (u.get("alert_mode") or "all") == "weekly"
+        if weekly and not sunday and not force:  # roundups are Sunday only
+            continue
         if not force and db.query("SELECT 1 FROM digests WHERE user_id=? AND day=?", [u["id"], today]):
             log.info("already sent %s today", u["name"])
             continue
         last = db.query("SELECT MAX(sent_at) AS t FROM digests WHERE user_id=?", [u["id"]])[0]["t"]
         floor = _utc(now - timedelta(days=7))
-        since = max(last, floor) if last else _utc(now - timedelta(days=4))
+        since = max(last, floor) if last else _utc(now - timedelta(days=7 if weekly else 4))
         runs, sales, closest = gather(db, u, since)
         manage = f"{site}/u/{u['token']}" if site and u.get("token") else None
         subject, html, text = render(u, runs, sales, closest, _when(since), manage)

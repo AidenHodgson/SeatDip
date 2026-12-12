@@ -13,7 +13,7 @@ import os
 import time
 from datetime import date, datetime, timedelta, timezone
 
-from . import airlines, checks, deals, extras, github_alert, mailer, nearby, notify, outbox, radar, schools, seeds, trend, window
+from . import airlines, checks, deals, extras, github_alert, mailer, nearby, notify, outbox, radar, schools, seeds, travel, trend, window
 from .db import D1
 from .search import PriceChecker, booking_link, sample_departures
 
@@ -21,6 +21,7 @@ log = logging.getLogger("flightwatch")
 HISTORY_DAYS = 60
 ROUTES_PER_RUN = 25       # full checks per run (runs are about hourly), about 6 to 8 minutes
 MAX_RADAR_PER_RUN = 15    # extra full checks for routes the radar flagged
+BIG_SALE_PCT = 40         # "only the biggest sales" alert mode
 MIN_HOURS_BETWEEN = 3     # don't fully re-check a route more often than this unless flagged
 # D1's free plan allows 100,000 rows written a day for the whole Cloudflare account (Basecamp shares it).
 # The checker stops for the day once it has written this many, leaving the rest for the site and Basecamp.
@@ -42,7 +43,9 @@ def load_watches(db):
                   u.token AS user_token, u.basecamp AS user_basecamp,
                   u.airlines AS user_airlines, u.airline_mode AS user_airline_mode,
                   u.nearby AS user_nearby, u.nearby_savings AS user_nearby_savings,
-                  u.school AS user_school, u.breaks_only AS user_breaks_only
+                  u.school AS user_school, u.breaks_only AS user_breaks_only,
+                  u.windows AS user_windows, u.alert_mode AS user_alert_mode,
+                  u.other_airlines_pct AS user_other_pct
            FROM watches w JOIN users u ON u.id = w.user_id
            WHERE w.active = 1 AND u.active = 1 AND u.confirmed = 1"""
     )
@@ -83,11 +86,12 @@ def save_trend(db, origin, dest, cabin, results):
     )
 
 
-def pick_options(w, results):
+def pick_options(w, results, everyone=False):
     """Each date's itineraries, narrowed to the person's airlines.
 
-    'only' mode: just those airlines. 'prefer' mode (the default): those airlines
-    if they fly this route on any date we checked, otherwise any airline."""
+    'only' mode: just those airlines (other airlines can still alert through other_airlines_pct, see
+    evaluate_watch). 'prefer' mode (older accounts): those airlines if they fly this route on any date
+    we checked, otherwise any airline. everyone=True skips the airline filter."""
     wanted = airlines.parse(w.get("user_airlines"))
     max_stops = w.get("max_stops")
     per_date = []
@@ -96,8 +100,8 @@ def pick_options(w, results):
         if max_stops is not None:  # nonstop only / one stop max
             opts = [o for o in opts if o.get("stops") is not None and o["stops"] <= max_stops]
         per_date.append((dep, ret, r, opts))
-    if not wanted:
-        return per_date, False
+    if not wanted or everyone:
+        return per_date, bool(wanted)
     narrowed = [(dep, ret, r, [o for o in opts if airlines.matches(o, wanted)]) for dep, ret, r, opts in per_date]
     if (w.get("user_airline_mode") or "prefer") == "only" or any(opts for *_, opts in narrowed):
         return narrowed, False
@@ -111,7 +115,22 @@ def evaluate_watch(w, results, normal):
     results = [x for x in results if x[0] <= last_day]
     if w.get("user_breaks_only") and w.get("user_school"):  # only trips that fit their school breaks
         results = [x for x in results if schools.fits(w["user_school"], x[0], x[1])]
-    dated, fell_back = pick_options(w, results)
+    if w.get("user_windows"):  # only trips in the times they can travel (summer, winter break...)
+        results = [x for x in results if travel.fits(w["user_windows"], x[0], x[1], w.get("user_school"), schools.fits)]
+    drop = w["drop_pct"]
+    if (w.get("user_alert_mode") or "all") == "big":  # only the biggest sales
+        drop = max(drop, BIG_SALE_PCT)
+    deal = _evaluate(w, results, normal, drop)
+    other_pct = w.get("user_other_pct")
+    if (deal is None and other_pct and airlines.parse(w.get("user_airlines"))
+            and (w.get("user_airline_mode") or "prefer") == "only"):
+        # Strict airline pick, but they asked to hear about other airlines' sales past their own bar
+        deal = _evaluate(w, results, normal, max(drop, other_pct), everyone=True)
+    return deal
+
+
+def _evaluate(w, results, normal, drop, everyone=False):
+    dated, fell_back = pick_options(w, results, everyone=everyone)
     checked, sales = 0, []
     for dep, ret, r, opts in dated:
         if not opts:
@@ -120,10 +139,10 @@ def evaluate_watch(w, results, normal):
         best = opts[0]
         price, typical, range_low = best["price"], r.get("typical"), r.get("range_low")
         if typical and range_low:
-            sale = deals.is_sale(price, typical, range_low, w["drop_pct"])  # Google's numbers
+            sale = deals.is_sale(price, typical, range_low, drop)  # Google's numbers
             usual = typical
         else:
-            sale = deals.is_deal(price, normal, w["drop_pct"])  # our own history
+            sale = deals.is_deal(price, normal, drop)  # our own history
             usual = normal
         cheap_enough = w["max_price"] is not None and price <= w["max_price"]
         if sale or cheap_enough:
@@ -208,6 +227,7 @@ def sort_out(db, candidates, route_low):
         entry = per_user.setdefault(w["user_email"], {
             "name": w["user_name"], "deals": [], "token": w.get("user_token"), "user_id": w["user_id"],
             "basecamp": w.get("user_basecamp"), "sent": [], "_by_dest": {},
+            "weekly": (w.get("user_alert_mode") or "all") == "weekly",
         })
         prev = entry["_by_dest"].get(w["destination"])
         if prev and prev[1]["price"] <= deal["price"]:
@@ -436,6 +456,10 @@ def run(test=False, dry_run=False):
             pending.append((info["name"], info["deals"]))
             continue
         manage_url = f"{site}/u/{info['token']}" if site and info.get("token") else None
+        if info.get("weekly"):  # they picked one Sunday roundup: save the sales for it, send nothing now
+            record(info)
+            log.info("held %d for %s's Sunday roundup", len(info["deals"]), info["name"])
+            continue
         if info.get("basecamp") and notify.enabled():
             try:
                 notify.post_basecamp(info["deals"], manage_url)
