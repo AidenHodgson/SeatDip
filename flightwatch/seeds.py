@@ -2,7 +2,8 @@
 watches them, so their route pages have real prices for Google and for people browsing (Aiden, Dec 12, 2026).
 
 Rules:
-- Watched routes always come first. Seeds only use leftover room in a run (SEEDS_PER_RUN, default 8, at most).
+- Watched routes come first, but each run keeps SEEDS_RESERVED (4) slots for seeds, and seeds also take any other
+  room watched routes leave (SEEDS_PER_RUN, default 8, at most). About 100 to 190 seed checks a day.
 - A seed is re-checked at most once a day (SEED_HOURS), with one trip length.
 - Seeds never send alerts. Once someone watches the same route, it's a normal watched route.
 - Turn them off with SEEDS=0 in the environment.
@@ -26,6 +27,13 @@ SEED_MONTHS = 6
 
 def per_run():
     return int(os.environ.get("SEEDS_PER_RUN") or SEEDS_PER_RUN)
+
+
+RESERVED = 4  # slots kept for seeds in every run; SEEDS_RESERVED in the environment overrides it
+
+
+def reserved():
+    return int(os.environ.get("SEEDS_RESERVED") or RESERVED)
 
 
 def enabled():

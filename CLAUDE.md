@@ -197,8 +197,8 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
 - **Google is now the real limit on how many routes we check**, not D1. Each full check is about 18 Google Flights
   searches; `ROUTES_PER_RUN` (25) watched routes a run, hourly. Add routes in steps and watch for 429s.
 - **Seeded routes** (`flightwatch/seeds.py`, Dec 12, 2026): 17 popular destinations, mostly US cities, from the 10
-  busiest US airports, checked about once a day with one trip length so their route pages have prices. They only use
-  room watched routes leave in a run (`SEEDS_PER_RUN`, 8), never alert, and `route_state.last_reason = 'seed'`.
+  busiest US airports, checked about once a day with one trip length so their route pages have prices. Each run keeps 4
+  slots for them (`SEEDS_RESERVED`) plus any room watched routes leave (`SEEDS_PER_RUN`, 8 at most); they never alert, and `route_state.last_reason = 'seed'`.
   `SEEDS=0` turns them off. Rule Aiden agreed: an airport is fully watched once a real user picks it as home; later,
   route pages with about 20 real human views a week should move up to the faster schedule.
 - GitHub's scheduled crons run late or skip, so anything time-sensitive is started by the Worker cron or

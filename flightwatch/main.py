@@ -341,7 +341,9 @@ def run(test=False, dry_run=False):
     urgent = [k for k in groups if (k[0], k[1]) in flagged][:MAX_RADAR_PER_RUN]
     rest = sorted((k for k in groups if k not in urgent), key=priority, reverse=True)
     budget = int(os.environ.get("ROUTES_PER_RUN", ROUTES_PER_RUN))
-    chosen = urgent + [k for k in rest if priority(k) >= MIN_HOURS_BETWEEN][:budget]
+    # Keep a few slots for seeded routes so they get checked even when watched routes are all due (Dec 12, 2026)
+    reserve = seeds.reserved() if seeds.enabled() else 0
+    chosen = urgent + [k for k in rest if priority(k) >= MIN_HOURS_BETWEEN][:max(1, budget - reserve)]
     reasons = {k: flagged[(k[0], k[1])] for k in urgent}
     groups = {k: groups[k] for k in chosen}
     # Seeded routes (popular routes from the biggest US airports, see seeds.py) use the room left in this run,
