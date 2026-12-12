@@ -50,6 +50,13 @@ Google's own typical price and usual range for each exact trip: the fare is belo
 least 30% under typical. No dollar minimum since Dec 12, 2026 (was $150), so cheap US fares can count. A person's airline pick (Aiden's is Delta) decides which
 itineraries can trigger their sale alerts.
 
+Person settings (Dec 12, 2026, migrations 0008 and 0009): `windows` (summer, winter, spring, weekends; empty = any,
+`flightwatch/travel.py` and `windowFits` in data.js), `alert_mode` (all, big = 40%+, weekly = saved in `alerts` and sent
+by the Sunday job as a roundup), `other_airlines_pct` (with `airline_mode` 'only', other airlines alert past this % off)
+and `max_stops` (0 = nonstop only). New sign-ups with airlines get 'only'. The home page (`forYou` in account.js) only
+shows sales on the person's airlines (or others past their bar) inside their windows. Fare JSON has a 10th element
+since Dec 12: cheapest nonstop price per airline (`nonstopRows` in web/src/checks.js powers the Nonstop filters).
+
 Prices shown are one number per flight for everyone: `latestRows` in `web/src/board.js` keeps the latest check of
 each route, cabin and date pair from the last 24 hours, and the headline is the cheapest on any airline. A
 person's airline pick only adds a second line ("On Delta: $722", `mineNote`).
