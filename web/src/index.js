@@ -58,7 +58,9 @@ export default {
   // and passes everything else to site() unchanged.
   async fetch(request, env, ctx) {
     const u = new URL(request.url);
-    if (u.hostname === "www.seatdip.com") { u.hostname = "seatdip.com"; return Response.redirect(u.toString(), 301); }
+    if (u.hostname === "www.seatdip.com") { u.hostname = "seatdip.com"; u.protocol = "https:"; return Response.redirect(u.toString(), 301); }
+    // http:// served pages too, so Google indexed both copies (Dec 21, 2026)
+    if (u.hostname === "seatdip.com" && u.protocol === "http:") { u.protocol = "https:"; return Response.redirect(u.toString(), 301); }
     // Pages on the old workers.dev address move to seatdip.com. The API, the Claude connector and
     // its sign-in stay put, so older app builds and anyone already connected keep working.
     if (u.hostname.endsWith(".workers.dev") && (request.method === "GET" || request.method === "HEAD") &&

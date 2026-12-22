@@ -84,9 +84,16 @@ export async function destinationPage(env, url, me, dest, ctx) {
     ${months.length >= 2 ? `<h2>Price by month you leave</h2><div class="card">${monthBars(months)}<p class="muted small" style="margin:8px 0 0">Lowest fare Seatdip has seen for each departure month, any home airport, last 60 days of checks.</p></div>` : ""}
     ${weather ? `<h2>Weather by month</h2><div class="card">${weatherTable(weather)}<p class="muted small" style="margin:8px 0 0">Average daily high and rainy days per month over the last 3 years (Open-Meteo).</p></div>` : ""}
     ${me ? "" : `<div class="card" style="margin-top:22px;text-align:center"><b>Want an email when ${esc(name)} goes on sale?</b>
-      <p class="muted small" style="margin:6px 0 12px">Free, and only for big sales.</p><a class="btn" href="/start">Get free alerts</a></div>`}`;
-  return page(`Cheap Flights to ${name}: Prices and Best Month | Seatdip`, body, { me, wide: true, active: "fares",
-    description: `Cheap round trips to ${name}: best current fare from each airport, the cheapest month to go, and the weather by month.` });
+      <p class="muted small" style="margin:6px 0 12px">Free. Only the places, dates and airlines you pick.</p><a class="btn" href="/start">Get free alerts</a></div>`}`;
+  // Titles and descriptions lead with a real price and date, like route pages (Dec 21, 2026): these pages get
+  // Google impressions for "flight deals to <city>" at about position 11 but almost no clicks.
+  const cheapest = fares[0];
+  const asOf = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+  const title = cheapest ? `Flight Deals to ${name} from ${money(cheapest.price)} | Seatdip` : `Cheap Flights to ${name}: Prices and Best Month | Seatdip`;
+  const description = cheapest
+    ? `As of ${asOf}, the cheapest round trip to ${name} Seatdip found is ${money(cheapest.price)} from ${CITY[cheapest.origin] || cheapest.origin}${typical && typical > cheapest.price ? `, usually about ${money(typical)}` : ""}.${bestMonth ? ` Cheapest month to go: ${MONTHS[Number(bestMonth.mo) - 1]}.` : ""} Free sale alerts.`
+    : `Cheap round trips to ${name}: best current fare from each airport, the cheapest month to go, and the weather by month.`;
+  return page(title, body, { me, wide: true, active: "fares", description });
 }
 
 function monthBars(months) {
