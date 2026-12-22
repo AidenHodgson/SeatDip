@@ -9,7 +9,7 @@ his dad and friends, but it should work for anyone. School breaks are optional, 
 - **Do as much as you can yourself.** Test, commit, push to `main` and deploy without asking. Ask first only
   before deleting data, emailing real users, or anything that costs money.
 - When something has to run on Aiden's Windows PC (EAS builds, `wrangler login`, setting a secret), give a
-  PowerShell code block he can paste. His clone is at `C:\Users\aiden\code\FareFall` (old folder name).
+  PowerShell code block he can paste. His clone is at `C:\Users\aiden\Projects\SeatDip`.
   Mention the Cloudflare or GitHub dashboard alternative when there is one.
 - Write for a non-expert reader in replies: plain words, no em dashes, explain new terms once.
 - Never commit secrets. They live as Worker secrets or GitHub Actions secrets (list below).
@@ -168,7 +168,8 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
   `keep_vars = true` keeps dashboard variables across deploys.
 - GitHub Actions: `CF_API_TOKEN`, `CF_ACCOUNT_ID`, SMTP settings, optional `BASECAMP_URL`, `BASECAMP_POST_TOKEN`,
   optional `OJP_API_KEY` and `OJP_FARE_API_KEY` (SBB trips and fares for the ground pricer, free from opentransportdata.swiss),
-  `EXPO_TOKEN` (lets `app-update.yml` publish over-the-air app updates; expo.dev > Access tokens).
+  `EXPO_TOKEN` (lets `app-update.yml` publish over-the-air app updates; a token from the Expo account
+  aidenhodgson1, which owns the app. Tokens from Aiden's basecamp1 account can't see it).
 - Local deploys need `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment.
 
 ## Gotchas
