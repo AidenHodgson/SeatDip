@@ -614,3 +614,11 @@ def test_checks_store_nonstop_prices():
     from flightwatch import checks
     f = checks.fare("2027-01-10", "2027-01-17", 500, airline_prices={"DL": 500}, nonstop_prices={"DL": 620})
     assert f[9] == {"DL": 620}
+
+
+def test_sale_percent_rounds_like_the_site():
+    # Dec 21, 2026: Singapore $1,103 vs $1,827 is 39.6% off, shown as "40% off"; a 40% bar must accept it
+    from flightwatch import deals
+    assert deals.pct_off(1103, 1827) == 40
+    assert deals.is_sale(1103, 1827, 1300, 40)
+    assert not deals.is_sale(1115, 1827, 1300, 40)  # 38.97%, shown as 39%

@@ -1,4 +1,5 @@
 """Decide what counts as a deal. No network here, so it's easy to test."""
+import math
 from statistics import median
 
 MIN_HISTORY = 15          # price samples needed before we trust "normal"
@@ -22,13 +23,19 @@ def baseline(history, days_seen=MIN_DAYS):
     return median(history)
 
 
+def pct_off(price, typical):
+    """Percent under typical, rounded the way the site shows it (Math.round in web/src/board.js),
+    so a fare the site calls "40% off" also clears a 40% bar here (Dec 21, 2026: 39.6% Singapore)."""
+    return math.floor(100 * (typical - price) / typical + 0.5)
+
+
 def is_sale(price, typical, range_low, drop_pct):
     """A sale by Google's own numbers: below the route's usual price range
     AND at least drop_pct below its typical price. Works from the first run."""
     if not typical or not range_low:
         return False
     return (price < range_low
-            and price <= typical * (1 - drop_pct / 100)
+            and pct_off(price, typical) >= drop_pct
             and typical - price >= MIN_SAVINGS)
 
 
