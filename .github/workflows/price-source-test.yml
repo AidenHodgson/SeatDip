@@ -25,4 +25,4 @@ jobs:
           TRAVELPAYOUTS_TOKEN: ${{ secrets.TRAVELPAYOUTS_TOKEN }}
         run: |
           if [ -z "$TRAVELPAYOUTS_TOKEN" ]; then echo "TRAVELPAYOUTS_TOKEN is not set"; exit 1; fi
-          python -m flightwatch.coverage
+          python -m flightwatch.coverage_wide
