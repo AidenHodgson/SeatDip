@@ -522,7 +522,7 @@ def test_scattered_refusals_also_stop_the_run(monkeypatch):
         n[0] += 1
         if n[0] % 4:  # three refusals (one date), then one answer
             raise RuntimeError("HTTP 429")
-        return []
+        return [[None, None, 0, "x"]]
 
     monkeypatch.setattr(search, "fetch_payload", every_other)
     monkeypatch.setattr(search.time, "sleep", lambda s: None)
@@ -552,6 +552,21 @@ def test_error_response_counts_as_a_refusal(monkeypatch):
         for _ in range(10):
             assert pc.check("ATL", "GUA", "ECONOMY", date(2027, 3, 1), 5) is None
         assert pc.blocked()
+
+
+def test_pages_with_the_fares_left_out_stop_the_run(monkeypatch):
+    from datetime import date
+    from flightwatch import search
+    calls = []
+    shell = [[None, None, 0, "x"], [[8, None]]]
+    monkeypatch.setattr(search, "fetch_payload", lambda client, url: calls.append(url) or shell)
+    pc = search.PriceChecker(pause=None)
+    for _ in range(12):  # one route with no flights isn't a block
+        pc.check("ATL", "LPB", "ECONOMY", date(2027, 3, 1), 5)
+    assert not pc.blocked()
+    for _ in range(100):
+        pc.check("ATL", "GUA", "ECONOMY", date(2027, 3, 1), 5)
+    assert pc.blocked() and len(calls) == pc.min_asked
 
 
 def test_google_pause_grows_skips_runs_and_clears(monkeypatch):

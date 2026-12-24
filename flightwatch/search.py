@@ -41,10 +41,15 @@ class PriceChecker:
         self.throttled = 0           # dates in a row that Google refused with "too many requests" (429)
         self.refused = 0             # dates refused in total this run; a few in between successes still means slow down
         self.refuse_limit = 8
+        # Google's quieter refusal is a normal page with the fares left out. A route nobody flies looks the same, so
+        # judge the whole run: after 36 dates (about 3 routes), more than half without a price means we're being refused.
+        self.asked = self.priced = 0
+        self.min_asked = 36
         self.stop_after = 4          # once this many in a row are refused, stop searching for the rest of the run
 
     def blocked(self):
-        return self.throttled >= self.stop_after or self.refused >= self.refuse_limit
+        return (self.throttled >= self.stop_after or self.refused >= self.refuse_limit
+                or (self.asked >= self.min_asked and self.priced < self.asked / 2))
 
     def check(self, origin, destination, cabin, depart, nights):
         """Cheapest round trip for one departure date, plus Google's price insights.
@@ -81,6 +86,7 @@ class PriceChecker:
         if self.pause:
             time.sleep(random.uniform(*self.pause))
         url = page_url(build_tfs(filters, travel_dates=[depart.isoformat(), ret.isoformat()]), "USD")
+        self.asked += 1
         payload = None
         for attempt in range(3):
             try:
@@ -123,8 +129,8 @@ class PriceChecker:
         options.sort(key=lambda o: o["price"])
         price = options[0]["price"] if options else insights.get("current")
         if not price:
-            log.info("no price for %s-%s %s, answer starts %s", origin, destination, depart, json.dumps(payload)[:160])
             return None
+        self.priced += 1
         return {
             "price": int(price),
             "options": options,  # every itinerary Google showed, cheapest first

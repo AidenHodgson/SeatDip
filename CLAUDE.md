@@ -210,7 +210,8 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
   searches; `ROUTES_PER_RUN` (11, seeds included) routes a run, hourly, about 5,000 searches a day. It was 25 until Dec 24, 2026:
   about 8,000 searches a day got the checker refused from midday Dec 16. New routes share this fixed budget, so they make each
   route come around less often instead of adding searches. Raise it in small steps, only after a week with no 429s.
-- **Pause after refusals (Dec 24, 2026):** a run stops after 4 refused dates in a row or 8 in total, then checks pause 2, 4, then
+- **Pause after refusals (Dec 24, 2026):** a run stops after 4 refused dates in a row, 8 in total, or once over half of 36+ dates
+  come back without a price (Google also sends normal-looking pages with the fares left out), then checks pause 2, 4, then
   6 hours (`settings` key `google_pause`, "until|times"). A clean run clears it. A page with
   no fares (Google's "Verifying..." bot check, the real cause of the Dec 16 outage) counts as a refusal. Never work around that
   check; the fix is fewer searches or a licensed price source. The radar scan runs every 3rd hour. The watchdog
