@@ -61,6 +61,10 @@ Prices shown are one number per flight for everyone: `latestRows` in `web/src/bo
 each route, cabin and date pair from the last 24 hours, and the headline is the cheapest on any airline. A
 person's airline pick only adds a second line ("On Delta: $722", `mineNote`).
 
+Airport search (Dec 24, 2026): `findAirport`/`findAirports` in `web/src/data.js` turn a city, country word or code into
+airport codes, for the add form, trips and budget watches on the site and app. New airports go in `AIRPORTS` or
+`data/places.json`, plus `flightwatch/data.py`, `mailer.py` (names) and `radar.py`; country words go in `SEARCH_WORDS`.
+
 ## Workflows
 
 ### Ship a change (site, checker or app code)

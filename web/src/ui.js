@@ -142,8 +142,8 @@ window.sdPost=function(form,sub){var url=(sub&&sub.getAttribute("formaction"))||
 window.sdRefresh=function(){return fetch(location.pathname+location.search,{credentials:"same-origin"}).then(function(r){return r.text()}).then(function(h){
   var d=new DOMParser().parseFromString(h,"text/html");document.querySelectorAll("[data-live]").forEach(function(el){var n=d.querySelector('[data-live="'+el.dataset.live+'"]');if(n)el.innerHTML=n.innerHTML});
   document.dispatchEvent(new CustomEvent("sd:refreshed",{detail:h}))})};
-document.addEventListener("submit",function(e){var f=e.target;if(!f.matches("form[data-ajax]"))return;e.preventDefault();var b=e.submitter;if(b)b.disabled=true;
-  sdPost(f,b).then(function(m){sdToast(m);if(f.hasAttribute("data-reset"))f.reset();return sdRefresh()}).catch(function(){sdToast("Couldn't save. Try again.",1)}).then(function(){if(b)b.disabled=false})});
+document.addEventListener("submit",function(e){var f=e.target;if(!f.matches("form[data-ajax]"))return;e.preventDefault();var b=e.submitter,sent=sdPost(f,b);if(b)b.disabled=true; // read the form first: a disabled button's value isn't sent
+  sent.then(function(m){sdToast(m);if(f.hasAttribute("data-reset"))f.reset();return sdRefresh()}).catch(function(){sdToast("Couldn't save. Try again.",1)}).then(function(){if(b)b.disabled=false})});
 var u=new URL(location.href),m=u.searchParams.get("m");if(m){sdToast(m);u.searchParams.delete("m");history.replaceState(null,"",u.pathname+(u.search||""))}})();
 document.addEventListener("click",function(e){document.querySelectorAll("details.menu,details.more").forEach(function(m){if(m.open&&!m.contains(e.target))m.open=false})});</script>
 </body></html>`,
@@ -361,6 +361,12 @@ footer{margin-top:40px;line-height:1.6;padding:14px 4px}
 .routes form{padding:0 16px 16px}.routes .paused{opacity:.55}
 .group{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;padding:10px 16px 6px;background:var(--soft);border-top:1px solid var(--line)}
 .group:first-child{border-top:0}
+.rpacks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:12px}.pack{display:flex;flex-direction:column;gap:6px;margin:0;padding:14px;border-radius:16px;background:var(--soft);border:1px solid var(--line)}.pack button{align-self:flex-start}
+@media (max-width:700px){.rpacks{display:flex;overflow-x:auto;scroll-snap-type:x proximity;margin:12px -18px 0;padding:0 18px 4px}.pack{flex:0 0 210px;scroll-snap-align:center}}
+.fold>summary,.others>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px}.fold>summary::-webkit-details-marker,.others>summary::-webkit-details-marker{display:none}.fold>summary h2{margin:0}
+.fold>summary .chev,.others>summary .chev{color:var(--muted);transition:transform .15s}.fold[open]>summary .chev,.others[open]>summary .chev{transform:rotate(90deg)}
+.others{border-top:1px solid var(--line)}.others>summary{padding:12px 0}.others form{padding-bottom:8px}.oa{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0}.plus{width:40px;height:40px;padding:0;border-radius:99px;font-size:20px;line-height:1;flex:none}[hidden]{display:none!important}
+@media (max-width:900px){.rdash .daside{order:-1}}
 /* landing */
 .hero{padding:18px 0 4px}.eyebrow{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .display{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;font-size:clamp(32px,6vw,52px);line-height:1.04;letter-spacing:-.03em;margin:10px 0 14px;max-width:16ch}

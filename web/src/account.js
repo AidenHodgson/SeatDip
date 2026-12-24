@@ -9,7 +9,7 @@ import { bestPerRoute, fareCard, latestRows, sortFares, mineNote } from "./board
 import {
   AIRLINES, AIRLINE_CODES, AIRPORTS, CABINS, CABIN_NAMES, CITY, DEFAULT_ORIGIN, DEFAULT_ROUTES,
   ALERT_MODES, ALERT_MODE_KEYS, MAX_ROUTES, NEARBY, NEARBY_SAVINGS, OTHER_PCTS, PACKS, REGIONS, SIGNUP_ORIGINS, WINDOWS,
-  airlineName, cleanWindows, regionOf, windowFits,
+  airlineName, cleanWindows, findAirport, findAirports, regionOf, searchText, windowFits,
 } from "./data.js";
 import { HOLIDAYS, SCHOOLS, addDays, breaksFor, isoToday, schoolSelect } from "./schools.js";
 import { savedAll } from "./cache.js";
@@ -323,29 +323,35 @@ export async function accountRoutes(env, user, base, msg, tab = "list") {
     </script>`;
     return shell(user, base, "routes", "Route map", body, msg, true);
   }
+  // Packs with something left to add come first
+  const packs = [["starter", { name: "Starter routes", blurb: "Popular trips to Europe, Canada and Asia", dests: DEFAULT_ROUTES.map(([d]) => d) }], ...Object.entries(PACKS)]
+    .map(([k, pk]) => ({ k, ...pk, missing: pk.dests.filter((d) => d !== home && !watches.some((w) => w.origin === home && w.destination === d)).length }))
+    .sort((x, y) => (y.missing > 0) - (x.missing > 0));
+  const on = watches.filter((w) => w.active).length;
   const body = `<div data-live="head">${head}</div>
-    <div class="dash"><div class="dmain" data-live="routes">
-    ${routesList(watches, base, lowBy)}
+    <section class="glass panel" style="margin-bottom:16px" id="packs"><h2>Route packs</h2>
+    <p class="muted small" style="margin:0">Add a whole set in one tap. Ones you already have are skipped. Up to ${MAX_ROUTES} routes.</p>
+    <div class="rpacks" data-live="packs">${packs.map((p) => packCard(base, p)).join("")}</div></section>
+    <div class="dash rdash"><div class="dmain">
+    <details class="glass panel fold" data-fold="routes" open><summary><h2>Your routes</h2><span class="row nowrap"><span class="muted small" data-live="count">${on} watching</span><span class="chev">&rsaquo;</span></span></summary>
+      <div data-live="routes">${routesList(watches, base, lowBy)}</div>
+    </details>
     </div><aside class="daside">
-    <section class="glass panel" id="add"><h2>Add an airport</h2>
+    <section class="glass panel" id="add"><h2>Add airports</h2>
     <form data-ajax data-reset method="post" action="${base}/add" class="stack">
       <input type="hidden" name="back" value="routes">
-      <div class="row">
-        <label style="max-width:96px">From <input name="origin" list="airports" value="${esc(home)}" required maxlength="3" class="code"></label>
-        <label>To <input name="destinations" list="airports" placeholder="City code, like LIS" required></label>
-      </div>
-      <p class="muted small" style="margin:-4px 0 0">Any 3-letter airport code works. Several at once is fine, like FCO, LIS, ATH. Or <a href="${base}/routes?tab=map">tap one on the map</a>.</p>
-      <details><summary class="small muted" style="cursor:pointer">Trip length, cabin and more</summary><div class="stack" style="margin-top:10px">${optionFields({ cabin: "ECONOMY", min_nights: 5, max_nights: 10, months_ahead: 6, drop_pct: 30, max_price: "" })}</div></details>
-      <button>Add</button>
-    </form></section>
-    <section class="glass panel"><h2>Route packs</h2>
-    <p class="muted small" style="margin:0 0 8px">Add a whole set in one tap. Ones you already have are skipped. Up to ${MAX_ROUTES} routes.</p>
-    <div class="stack" data-live="packs">
-      ${packCard(base, "starter", "Starter routes", `${DEFAULT_ROUTES.length} popular trips to Europe, Canada and Asia`, DEFAULT_ROUTES.map(([d]) => d), watches)}
-      ${Object.entries(PACKS).map(([k, pk]) => packCard(base, k, pk.name, pk.blurb, pk.dests, watches)).join("")}
-    </div></section>
+      <div class="row nowrap"><input id="find" name="destinations" type="search" autocomplete="off" placeholder="City or code" aria-label="Search by city or airport code" required style="flex:1;min-width:0"><button>Add</button></div>
+      <p class="muted small" id="findnote" style="margin:-4px 0 0">Filters your routes and the airports below as you type. For several at once, use commas: Rome, LIS, Athens.</p>
+      <details><summary class="small muted" style="cursor:pointer">Different home airport, trip length and more</summary><div class="stack" style="margin-top:10px">
+        <label>From <input name="origin" value="${esc(home)}" required placeholder="City or code"></label>
+        ${optionFields({ cabin: "ECONOMY", min_nights: 5, max_nights: 10, months_ahead: 6, drop_pct: 30, max_price: "" })}</div></details>
+    </form>
+    <h2 style="margin-top:16px">Other airports we watch</h2>
+    <p class="muted small" style="margin:0 0 10px">Tap + to watch one from ${esc(CITY[home] || home)}.</p>
+    <div data-live="others">${otherAirports(watches, base, home)}</div>
+    </section>
     </aside></div>
-    <datalist id="airports">${AIRPORTS.map(([c, n]) => `<option value="${c}">${n}</option>`).join("")}</datalist>`;
+    <script>${ROUTES_JS}</script>`;
   return shell(user, base, "routes", "Your routes", body, msg, true);
 }
 
@@ -372,8 +378,8 @@ export async function accountTrips(env, user, base, msg) {
     <form data-ajax data-reset method="post" action="${base}/booking-add" class="card stack">
       <input type="hidden" name="back" value="trips">
       <div class="row">
-        <label style="max-width:110px">From <input name="origin" value="${esc(origin)}" maxlength="3" required class="code" list="airports"></label>
-        <label style="max-width:110px">To <input name="destination" maxlength="3" required class="code" list="airports"></label>
+        <label style="max-width:150px">From <input name="origin" value="${esc(origin)}" required placeholder="City or code" list="airports"></label>
+        <label style="max-width:150px">To <input name="destination" required placeholder="City or code" list="airports"></label>
         <label>Airline <select name="airline"><option value="">Any</option>${AIRLINES.map(([c, n]) => `<option value="${c}">${n}</option>`).join("")}</select></label>
       </div>
       <div class="row">
@@ -396,7 +402,7 @@ export async function accountTrips(env, user, base, msg) {
     <form data-ajax data-reset method="post" action="${base}/budget-add" class="card stack">
       <input type="hidden" name="back" value="trips">
       <div class="row">
-        <label style="max-width:110px">From <input name="origin" value="${esc(origin)}" maxlength="3" required class="code" list="airports"></label>
+        <label style="max-width:150px">From <input name="origin" value="${esc(origin)}" required placeholder="City or code" list="airports"></label>
         <label>Under <input type="number" name="max" min="50" max="5000" step="25" value="400" required></label>
         <label>Where <select name="region"><option value="any">Anywhere</option>${REGIONS.filter(([r]) => r !== "all").map(([r, n]) => `<option value="${r}">${n}</option>`).join("")}</select></label>
       </div>
@@ -575,19 +581,50 @@ function airlineForm(user, base, wanted) {
   </form>`;
 }
 
-function packCard(base, key, name, blurb, dests, watches) {
-  const have = new Set(watches.map((w) => w.destination));
-  const missing = dests.filter((d) => !have.has(d)).length;
-  return `<form data-ajax method="post" action="${base}/pack/${key}" class="card row between nowrap" style="margin:0">
+function packCard(base, p) {
+  return `<form data-ajax method="post" action="${base}/pack/${p.k}" class="pack">
     <input type="hidden" name="back" value="routes">
-    <div><b>${esc(name)}</b><div class="muted small">${esc(blurb)}</div>
-      <div class="small" style="margin-top:2px">${dests.slice(0, 6).map((d) => esc(CITY[d] || d)).join(", ")}${dests.length > 6 ? ` +${dests.length - 6}` : ""}</div></div>
-    ${missing ? `<button class="small">Add ${missing}</button>` : `<span class="muted small" style="white-space:nowrap">All added</span>`}
+    <b>${esc(p.name)}</b>
+    <div class="muted small" style="flex:1">${p.dests.slice(0, 5).map((d) => esc(CITY[d] || d)).join(", ")}${p.dests.length > 5 ? ` and ${p.dests.length - 5} more` : ""}</div>
+    ${p.missing ? `<button class="small">Add ${p.missing} route${p.missing > 1 ? "s" : ""}</button>` : `<span class="muted small">All added</span>`}
   </form>`;
 }
 
+// Every airport Seatdip knows that this person isn't watching yet, by region, each with a + button.
+const REGION_ORDER = ["latam", "caribbean", "europe", "asia", "canada", "us", "other"];
+const REGION_NIGHTS = { us: [3, 5], canada: [3, 7], caribbean: [4, 7], latam: [5, 10], europe: [5, 10], asia: [7, 14], other: [7, 14] };
+function otherAirports(watches, base, home) {
+  const have = new Set(watches.filter((w) => w.origin === home).map((w) => w.destination));
+  const names = Object.fromEntries(REGIONS), groups = {};
+  for (const [c, n] of AIRPORTS) if (c !== home && !have.has(c)) (groups[regionOf(c)] ||= []).push([c, n]);
+  return REGION_ORDER.filter((g) => groups[g]).map((g) => `<details class="others" data-fold="o-${g}"><summary><b>${names[g]}</b><span class="row nowrap"><span class="muted small">${groups[g].length}</span><span class="chev">&rsaquo;</span></span></summary>
+    <form data-ajax method="post" action="${base}/add"><input type="hidden" name="back" value="routes"><input type="hidden" name="origin" value="${home}">
+    <input type="hidden" name="min_nights" value="${REGION_NIGHTS[g][0]}"><input type="hidden" name="max_nights" value="${REGION_NIGHTS[g][1]}">
+    ${groups[g].sort((x, y) => x[1].localeCompare(y[1])).map(([c, n]) => `<div class="oa" data-s="${esc(searchText(c))}"><span>${esc(n)} <span class="muted small">${c}</span></span><button class="plus" name="destinations" value="${c}" aria-label="Watch ${esc(n)}">+</button></div>`).join("")}</form></details>`).join("");
+}
+
+// Remembers which sections are folded, and filters both lists by city, country or code while typing
+const ROUTES_JS = `(function(){
+  var KEY="sd-folds",folds={};try{folds=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+  var find=document.getElementById("find"),note=document.getElementById("findnote"),hint=note.textContent,busy=false;
+  function norm(s){return s.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
+  function apply(){
+    var raw=find.value.split(",").pop(),q=norm(raw),mine=0,other=0;
+    document.querySelectorAll("[data-s]").forEach(function(el){var hit=!q||(" "+el.dataset.s).indexOf(" "+q)>=0;el.hidden=!hit;if(hit){if(el.classList.contains("oa"))other++;else mine++}});
+    document.querySelectorAll(".routes .group").forEach(function(g){var n=g.nextElementSibling,any=false;while(n&&!n.classList.contains("group")){if(!n.hidden)any=true;n=n.nextElementSibling}g.hidden=!any});
+    busy=true;
+    document.querySelectorAll("details[data-fold]").forEach(function(d){var k=d.dataset.fold,some=d.querySelector("[data-s]:not([hidden])");
+      if(k!=="routes")d.hidden=!!q&&!some;
+      d.open=q?!!some:(k in folds?!!folds[k]:k==="routes")});
+    setTimeout(function(){busy=false},60);
+    note.textContent=!q?hint:mine+other===0?(/^[a-z]{3}$/.test(q)?"Not on our list yet. Tap Add to watch "+q.toUpperCase()+" anyway.":"No match. Try the 3-letter airport code."):other+" to add"+(mine?", "+mine+" you already watch":"");
+  }
+  document.addEventListener("toggle",function(e){var d=e.target;if(busy||!d.dataset||!d.dataset.fold||norm(find.value))return;folds[d.dataset.fold]=d.open?1:0;try{localStorage.setItem(KEY,JSON.stringify(folds))}catch(x){}},true);
+  find.addEventListener("input",apply);document.addEventListener("sd:refreshed",apply);apply();
+})();`;
+
 function routesList(watches, base, lowBy) {
-  if (!watches.length) return `<div class="card empty muted">No routes yet. Add some below, or tap "Add any missing starter routes."</div>`;
+  if (!watches.length) return `<div class="card empty muted">No routes yet. Add a pack, or search for a city.</div>`;
   const order = ["europe", "canada", "asia", "latam", "caribbean", "us", "other"];
   const names = Object.fromEntries(REGIONS);
   const groups = {};
@@ -596,7 +633,7 @@ function routesList(watches, base, lowBy) {
     <div class="group">${names[g]} &middot; ${groups[g].length}</div>
     ${groups[g].sort((a, b) => (CITY[a.destination] || a.destination).localeCompare(CITY[b.destination] || b.destination)).map((w) => {
       const f = lowBy[`${w.origin}-${w.destination}`];
-      return `<details class="${w.active ? "" : "paused"}">
+      return `<details class="${w.active ? "" : "paused"}" data-s="${esc(searchText(w.destination))}">
         <summary><div><b>${esc(CITY[w.destination] || w.destination)}</b> <span class="muted small">${w.destination}</span>
           <div class="muted small">${w.origin !== DEFAULT_ORIGIN ? `from ${w.origin}, ` : ""}${CABIN_NAMES[w.cabin] || w.cabin}, ${w.min_nights}-${w.max_nights} nights${w.max_stops === 0 ? ", nonstop" : w.max_stops === 1 ? ", 1 stop max" : ""}, next ${w.months_ahead} mo${w.active ? "" : " &middot; paused"}</div></div>
           <div class="row nowrap">${f ? `<span class="${f.sale ? "badge sale" : "muted small"}"${mineNote(f) ? ` title="${esc(mineNote(f))}"` : ""}>${money(f.price)}</span>` : ""}<span class="chev">&rsaquo;</span></div></summary>
@@ -677,7 +714,7 @@ export async function userAction(env, user, action, form) {
     return school ? `Saved. ${SCHOOLS[school].name} breaks are on your calendar.` : "No school set";
   }
   if (action === "booking-add") {
-    const o = code(form.get("origin")), d = code(form.get("destination"));
+    const o = findAirport(form.get("origin")), d = findAirport(form.get("destination"));
     const dep = String(form.get("depart") || ""), ret = String(form.get("return") || "");
     const paid = parseInt(form.get("paid"), 10);
     const airline = AIRLINE_CODES.has(form.get("airline")) ? form.get("airline") : null;
@@ -700,7 +737,7 @@ export async function userAction(env, user, action, form) {
     return "Removed";
   }
   if (action === "budget-add") {
-    const o = code(form.get("origin"));
+    const o = findAirport(form.get("origin"));
     const max = parseInt(form.get("max"), 10);
     const region = REGIONS.some(([r]) => r === form.get("region")) && form.get("region") !== "all" ? String(form.get("region")) : "any";
     if (!o) return "Use a 3-letter airport code, like ATL";
@@ -780,9 +817,10 @@ export async function userAction(env, user, action, form) {
     return `Added ${inserts.length} route${inserts.length > 1 ? "s" : ""}`;
   }
   if (action === "add") {
-    const origin = code(form.get("origin"));
-    const dests = (form.get("destinations") || "").toString().split(/[\s,]+/).map(code).filter(Boolean);
-    if (!origin || dests.length === 0) return "Use 3-letter airport codes, like ATL or FCO";
+    const origin = findAirport(form.get("origin"));
+    const { codes: dests, missed } = findAirports(form.get("destinations"));
+    if (!origin) return "Couldn't find your home airport. Try its 3-letter code, like ATL";
+    if (dests.length === 0) return missed.length ? `Couldn't find ${missed[0].slice(0, 40)}. Try the 3-letter airport code` : "Type a city or airport code, like Rome or FCO";
     const o = readOptions(form);
     const have = new Set(mine.map((w) => `${w.origin}-${w.destination}`));
     const adding = [...new Set(dests)].filter((d) => d !== origin && !have.has(`${origin}-${d}`))
@@ -792,7 +830,7 @@ export async function userAction(env, user, action, form) {
       env.DB.prepare(`INSERT INTO watches (user_id, origin, destination, cabin, min_nights, max_nights, months_ahead, drop_pct, max_price, max_stops)
                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .bind(user.id, origin, d, o.cabin, o.min, o.max, o.months, o.drop, o.maxPrice, o.maxStops)));
-    return `Added ${adding.map((d) => CITY[d] || d).join(", ")}`;
+    return `Added ${adding.map((d) => CITY[d] || d).join(", ")}${missed.length ? `. Couldn't find ${missed.join(", ").slice(0, 60)}` : ""}`;
   }
   const m = action.match(/^watch\/(\d+)(?:\/(toggle|delete))?$/);
   if (m) {
@@ -817,9 +855,4 @@ export async function userAction(env, user, action, form) {
     return `Saved ${label}`;
   }
   return "Unknown action";
-}
-
-function code(v) {
-  const c = (v || "").toString().trim().toUpperCase();
-  return /^[A-Z]{3}$/.test(c) ? c : null;
 }

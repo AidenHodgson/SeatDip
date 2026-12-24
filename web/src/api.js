@@ -19,7 +19,7 @@ import { checkCode, sendCode } from "./auth.js";
 import { chatApi, chatEnabled } from "./chat.js";
 import { nonstopRows } from "./checks.js";
 import { EXTRA_NAMES, MAP_EXTRA, deleteAccount, homeData, loadUser, userAction } from "./account.js";
-import { AIRLINES, AIRLINE_CODES, ALERT_MODES, NEARBY, NEARBY_SAVINGS, OTHER_PCTS, PACKS, SIGNUP_ORIGINS, WINDOWS } from "./data.js";
+import { AIRLINES, AIRLINE_CODES, AIRPORTS, ALERT_MODES, NEARBY, NEARBY_SAVINGS, OTHER_PCTS, PACKS, SIGNUP_ORIGINS, WINDOWS, regionOf, searchText } from "./data.js";
 import { FINDER_LENGTHS, VIBES, findTrips, readQuery } from "./finder.js";
 import { COORDS } from "./places.js";
 import { SCHOOLS, SCHOOL_KEYS, addDays, breaksFor, isoToday } from "./schools.js";
@@ -175,7 +175,8 @@ async function handle(request, env, ctx, parts) {
       windows: (user.windows || "").split(",").filter(Boolean), window_options: WINDOWS.map(([key, name, sub]) => ({ key, name, sub })),
       alert_mode: user.alert_mode || "all", alert_mode_options: ALERT_MODES.map(([key, name, sub]) => ({ key, name, sub })),
       school: user.school, breaks_only: !!user.breaks_only, schools: SCHOOL_KEYS.map((k) => ({ key: k, name: SCHOOLS[k].name })),
-      packs: Object.entries(PACKS).map(([key, pk]) => ({ key, name: pk.name, blurb: pk.blurb, count: pk.dests.length })) });
+      packs: Object.entries(PACKS).map(([key, pk]) => ({ key, name: pk.name, blurb: pk.blurb, count: pk.dests.length, dests: pk.dests })),
+      airports: AIRPORTS.map(([code, city]) => ({ code, city, region: regionOf(code), search: searchText(code) })) });
   }
   if (p === "map" && method === "GET") {
     const { watches, fares } = await loadUser(env, user);

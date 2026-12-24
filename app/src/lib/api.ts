@@ -38,7 +38,9 @@ export type Settings = {
   name: string; email: string; created_at: string; alerts_on: boolean; digest: boolean; home: string; home_routes: number;
   origins: { code: string; city: string }[]; nearby: string[]; nearby_options: { code: string; city: string; hours: number }[];
   nearby_savings: number; savings_options: number[]; airlines: string[]; airline_mode: "prefer" | "only"; airline_options: { code: string; name: string }[];
-  school: string | null; breaks_only: boolean; schools: { key: string; name: string }[]; packs: { key: string; name: string; blurb: string; count: number }[];
+  school: string | null; breaks_only: boolean; schools: { key: string; name: string }[]; packs: { key: string; name: string; blurb: string; count: number; dests?: string[] }[];
+  // Dec 24, 2026: every airport Seatdip knows, for search and the + list
+  airports?: { code: string; city: string; region: string; search: string }[];
   // Dec 12, 2026 (missing from older servers, so optional)
   other_airlines_pct?: number | null; other_pct_options?: number[]; nonstop_only?: boolean;
   windows?: string[]; window_options?: { key: string; name: string; sub: string }[];

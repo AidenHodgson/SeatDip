@@ -204,3 +204,44 @@ export function windowFits(windows, dep, ret) {
     : k === "weekends" ? [4, 5, 6].includes(d.getUTCDay()) && nights <= 4
     : false);
 }
+
+// ---- Airport search by city, country or code (Dec 24, 2026) ----
+// Extra words people type for a place. The first airport listed for a word wins when it has to be one airport.
+const SEARCH_WORDS = {
+  JFK: "new york nyc", LGA: "nyc", EWR: "new york nyc new jersey", DCA: "washington dc", IAD: "washington dc", BWI: "washington dc",
+  HNL: "hawaii oahu", OGG: "hawaii kahului", MSY: "nola", SLC: "utah", ANC: "alaska", SJU: "puerto rico", STL: "saint louis",
+  CUN: "mexico", MEX: "mexico cdmx", SJO: "costa rica", LIR: "costa rica guanacaste", GUA: "guatemala antigua", SAL: "el salvador",
+  PTY: "panama", BZE: "belize", BOG: "colombia", MDE: "colombia", CTG: "colombia", LIM: "peru", CUZ: "peru machu picchu",
+  UIO: "ecuador", GIG: "brazil", GRU: "brazil", EZE: "argentina", SCL: "chile", MVD: "uruguay", LPB: "bolivia", ASU: "paraguay",
+  NAS: "bahamas", MBJ: "jamaica", PUJ: "dominican republic", LHR: "england uk", DUB: "ireland", EDI: "scotland uk", CDG: "france",
+  NCE: "france", MRS: "france", AMS: "netherlands", FRA: "germany", MUC: "germany", BER: "germany", ZRH: "switzerland", GVA: "switzerland",
+  FCO: "italy", MXP: "italy", VCE: "italy", NAP: "italy", BCN: "spain", MAD: "spain", SVQ: "spain", LIS: "portugal", OPO: "portugal",
+  ATH: "greece", IST: "turkey", CPH: "denmark", KEF: "iceland", PRG: "czech", VIE: "austria", INN: "austria", BRU: "belgium",
+  DBV: "croatia", SPU: "croatia", DXB: "uae", DOH: "qatar", TLV: "israel", CPT: "south africa", HND: "japan", NRT: "japan", KIX: "japan",
+  ICN: "korea", TPE: "taiwan", PVG: "china", MNL: "philippines", SGN: "vietnam saigon", HAN: "vietnam", BKK: "thailand", KUL: "malaysia",
+  DPS: "indonesia", DEL: "india", BOM: "india", SYD: "australia", AKL: "new zealand",
+};
+const plain = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+export const searchText = (c) => `${c.toLowerCase()} ${plain(CITY[c])} ${SEARCH_WORDS[c] || ""}`.trim();
+const SEARCH = [...new Set([...Object.keys(SEARCH_WORDS), ...AIRPORTS.map(([c]) => c)])].map((c) => [c, plain(CITY[c]), ` ${searchText(c)}`]);
+// "Guatemala", "medellín" or "GUA" to one airport code, or null. Unknown 3-letter codes pass through.
+export function findAirport(text) {
+  const q = plain(text);
+  if (!q) return null;
+  if (CITY[q.toUpperCase()]) return q.toUpperCase();
+  const hit = SEARCH.find(([, n]) => n === q)
+    || (q.length >= 3 && (SEARCH.find(([, , t]) => `${t} `.includes(` ${q} `)) || SEARCH.find(([, n]) => n.startsWith(q))
+      || (q.length > 3 && SEARCH.find(([, , t]) => t.includes(` ${q}`)))));
+  return hit ? hit[0] : /^[a-z]{3}$/.test(q) ? q.toUpperCase() : null;
+}
+// A typed list, "Paris, guatemala" or "FCO LIS ATH", to { codes, missed }
+export function findAirports(text) {
+  const codes = [], missed = [];
+  for (const part of String(text || "").split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean)) {
+    const one = findAirport(part);
+    if (one) { codes.push(one); continue; }
+    const words = part.split(/\s+/).map((w) => (/^[a-z]{3}$/i.test(w) ? w.toUpperCase() : null));
+    if (words.every(Boolean)) codes.push(...words); else missed.push(part);
+  }
+  return { codes: [...new Set(codes)], missed };
+}

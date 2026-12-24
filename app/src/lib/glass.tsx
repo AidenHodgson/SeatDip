@@ -18,6 +18,7 @@ export const ICONS = {
   back: "M15 18l-6-6 6-6",
   chev: "M9 18l6-6-6-6",
   x: "M18 6L6 18M6 6l12 12",
+  plus: "M12 5v14M5 12h14",
 };
 export function Icon({ name, size = 20, color = c.ink }: { name: keyof typeof ICONS; size?: number; color?: string }) {
   return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d={ICONS[name]} /></Svg>;
