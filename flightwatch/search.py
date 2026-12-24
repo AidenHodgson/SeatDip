@@ -97,9 +97,9 @@ class PriceChecker:
                     self.refused += 1
                 log.warning("search failed %s-%s %s: %s", origin, destination, depart, e)
                 return None
-        if payload is None or "ErrorResponse" in json.dumps(payload):
-            # Google answered with its "Verifying..." bot check, or an ErrorResponse (its "slow down" answer), instead
-            # of fares (seen since Dec 16, 2026). That's a no, the same as a 429, so count it and let the run stop.
+        if not payload or "ErrorResponse" in json.dumps(payload):
+            # Google answered with its "Verifying..." bot check, or an empty or ErrorResponse answer ("slow down"),
+            # instead of fares (seen since Dec 16, 2026). That's a no, the same as a 429, so count it and let the run stop.
             # Don't try to get past it.
             self.throttled += 1
             self.refused += 1
@@ -107,8 +107,6 @@ class PriceChecker:
                         "bot check page" if payload is None else "slow down answer")
             return None
         self.throttled = 0
-        if not payload:
-            return None
         insights = parse_insights(payload)
         options = []
         try:
@@ -125,6 +123,7 @@ class PriceChecker:
         options.sort(key=lambda o: o["price"])
         price = options[0]["price"] if options else insights.get("current")
         if not price:
+            log.info("no price for %s-%s %s, answer starts %s", origin, destination, depart, json.dumps(payload)[:160])
             return None
         return {
             "price": int(price),
