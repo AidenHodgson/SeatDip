@@ -202,12 +202,13 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
     window. Busy paths (the board, the route page, the checker's history) read `checks` rows and unpack
     them in code (`web/src/checks.js`, `flightwatch/checks.py`): one row read per check, not per fare.
     `checks.low` holds each check's cheapest fare for cheap daily-low queries.
-  - The checker still re-checks a route at most every 3 hours (`MIN_HOURS_BETWEEN`) and counts rows written
+  - The checker re-checks a route at most twice a day (`MIN_HOURS_BETWEEN`) and counts rows written
     per UTC day (`settings` key `writes:YYYY-MM-DD`), stopping at `WRITE_BUDGET` (60,000, or the env).
   - Think twice before adding an index to a table that gets lots of inserts (`checks`, `radar`, `explore`),
     and check `meta.rows_written`.
 - **Google is now the real limit on how many routes we check**, not D1. Each full check is about 18 Google Flights
-  searches; `ROUTES_PER_RUN` (11, seeds included) routes a run, hourly, about 5,000 searches a day. It was 25 until Dec 24, 2026:
+  searches; `ROUTES_PER_RUN` (11, seeds included) routes a run at most, and each route at most
+  twice a day (`MIN_HOURS_BETWEEN`, `route_state.last_tried` counts refused tries too), roughly 3,000 to 3,500 searches a day. It was 25 until Dec 24, 2026:
   about 8,000 searches a day got the checker refused from midday Dec 16. New routes share this fixed budget, so they make each
   route come around less often instead of adding searches. Raise it in small steps, only after a week with no 429s.
 - **Pause after refusals (Dec 24, 2026):** a run stops after 4 refused dates in a row, 8 in total, or once over half of 36+ dates
@@ -218,9 +219,11 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
   also emails when fewer than 20 routes got a full check in 24 hours.
 - **Travelpayouts was tested Dec 24, 2026 and ruled out** as a price source: over its whole 7-day cache, 38 of the 66 watched
   routes had no usable fare, 27 had a handful, and only ATL-EWR had enough. The test code is in git history (6d31dbd).
+- **Deal feeds were checked Dec 24, 2026 and skipped:** The Flight Deal's RSS had 0 Atlanta deals in 400 posts, and Fare Deal
+  Alert's Atlanta feed has about one a week, few to watched places. escape.flights has Atlanta deals but no feed.
 - **Seeded routes** (`flightwatch/seeds.py`, Dec 12, 2026): 17 popular destinations, mostly US cities, from the 10
-  busiest US airports plus SFO, and 7 in Latin America from ATL, MIA, JFK, DFW and LAX (Dec 24), checked about every 2 days with one trip length so their route pages have prices. Each run keeps 5
-  slots for them (`SEEDS_RESERVED`) plus any room watched routes leave (`SEEDS_PER_RUN`, 8 at most); they never alert, and `route_state.last_reason = 'seed'`.
+  busiest US airports plus SFO, and 7 in Latin America from ATL, MIA, JFK, DFW and LAX (Dec 24), checked about every 3 days with one trip length so their route pages have prices. Each run checks 3 of them at most
+  (`SEEDS_RESERVED`, `SEEDS_PER_RUN`); they never alert, and `route_state.last_reason = 'seed'`.
   `SEEDS=0` turns them off. Rule Aiden agreed: an airport is fully watched once a real user picks it as home; later,
   route pages with about 20 real human views a week should move up to the faster schedule.
 - GitHub's scheduled crons run late or skip, so anything time-sensitive is started by the Worker cron or

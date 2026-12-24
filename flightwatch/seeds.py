@@ -1,11 +1,11 @@
-"""Seeded routes: popular routes from the biggest US airports, checked about every 2 days even when nobody
+"""Seeded routes: popular routes from the biggest US airports, checked about every 3 days even when nobody
 watches them, so their route pages have real prices for Google and for people browsing (Aiden, Dec 12, 2026).
 
 Rules:
-- Watched routes come first, but each run keeps SEEDS_RESERVED (5) slots for seeds, and seeds also take any other
-  room watched routes leave (SEEDS_PER_RUN, default 8, at most). About 120 seed checks a day. Adding
+- Watched routes come first, but each run keeps SEEDS_RESERVED (3) slots for seeds, and never checks
+  more than SEEDS_PER_RUN (3) of them. About 70 seed checks a day. Adding
   routes here doesn't add Google searches, it only makes each one come around less often.
-- A seed is re-checked at most every 2 days (SEED_HOURS), with one trip length.
+- A seed is re-checked at most every 3 days (SEED_HOURS), with one trip length.
 - Seeds never send alerts. Once someone watches the same route, it's a normal watched route.
 - Turn them off with SEEDS=0 in the environment.
 """
@@ -26,8 +26,8 @@ SEED_DESTS = [
 LATIN_ORIGINS = ["ATL", "MIA", "JFK", "DFW", "LAX"]
 LATIN_DESTS = [("GUA", 5), ("BOG", 5), ("MDE", 5), ("CTG", 5), ("LIM", 7), ("UIO", 7), ("GIG", 7)]
 
-SEED_HOURS = 48
-SEEDS_PER_RUN = 8  # default; SEEDS_PER_RUN in the environment overrides it
+SEED_HOURS = 72
+SEEDS_PER_RUN = 3  # default; SEEDS_PER_RUN in the environment overrides it
 SEED_MONTHS = 6
 
 
@@ -35,7 +35,7 @@ def per_run():
     return int(os.environ.get("SEEDS_PER_RUN") or SEEDS_PER_RUN)
 
 
-RESERVED = 5  # slots kept for seeds in every run; SEEDS_RESERVED in the environment overrides it
+RESERVED = 3  # slots kept for seeds in every run; SEEDS_RESERVED in the environment overrides it
 
 
 def reserved():

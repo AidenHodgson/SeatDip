@@ -467,7 +467,7 @@ def test_thin_check_keeps_previous_latest_and_route_stays_due(monkeypatch):
     main.run()
     rows = db.query("SELECT latest, json_array_length(fares) AS n FROM checks ORDER BY id")
     assert [(r["latest"], r["n"]) for r in rows] == [(1, full[0]["n"]), (0, 1)]  # saved, but not today's price
-    assert db.query("SELECT COUNT(*) AS n FROM route_state")[0]["n"] == 0  # still due for a re-check
+    assert db.query("SELECT COUNT(*) AS n FROM route_state WHERE last_full IS NOT NULL")[0]["n"] == 0  # still due for a re-check
 
 
 def test_throttled_run_stops_early(monkeypatch):
@@ -567,6 +567,26 @@ def test_pages_with_the_fares_left_out_stop_the_run(monkeypatch):
     for _ in range(100):
         pc.check("ATL", "GUA", "ECONOMY", date(2027, 3, 1), 5)
     assert pc.blocked() and len(calls) == pc.min_asked
+
+
+def test_a_route_is_asked_at_most_twice_a_day_even_when_refused(monkeypatch):
+    db = FakeD1(); _setup(db, None)
+    monkeypatch.setattr(main, "MIN_HOURS_BETWEEN", 11.5)
+    asked = []
+
+    class Refusing(FakeChecker):
+        def check(self, *a, **k):
+            asked.append(a[:2])
+            return None
+
+    _run(monkeypatch, db, Refusing(900, 900, 700))
+    first = len(asked)
+    assert first
+    _run(monkeypatch, db, Refusing(900, 900, 700))
+    assert len(asked) == first  # an hour later: not again
+    db.execute("UPDATE route_state SET last_tried = datetime('now', '-12 hours')")
+    _run(monkeypatch, db, Refusing(900, 900, 700))
+    assert len(asked) == 2 * first
 
 
 def test_google_pause_grows_skips_runs_and_clears(monkeypatch):

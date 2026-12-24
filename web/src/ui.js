@@ -65,7 +65,7 @@ export function authSplit(inner) {
       <a href="/" class="logo"><span class="mark">${FAVICON}</span>Seatdip</a>
       <h1 class="pitch-h">Flight sales from your airport, the hour they happen.</h1>
       <p class="pitch-p">Seatdip checks Google Flights around the clock and emails you when a route you care about drops 30% or more under its normal price. Free, no ads.</p>
-      <div class="pitch-list"><div class="li"><span>Prices checked</span><b>A few times a day</b></div><div class="li"><span>Sign in</span><b>Email code, no password</b></div><div class="li"><span>Cost</span><b>Free</b></div></div>
+      <div class="pitch-list"><div class="li"><span>Prices checked</span><b>Twice a day</b></div><div class="li"><span>Sign in</span><b>Email code, no password</b></div><div class="li"><span>Cost</span><b>Free</b></div></div>
       <a class="small" href="/deals" style="margin-top:auto">See today's deals without an account &rsaquo;</a>
     </section>
     <section class="glass formside">${inner}</section>

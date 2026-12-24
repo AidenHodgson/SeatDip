@@ -111,6 +111,7 @@ CREATE INDEX IF NOT EXISTS idx_radar_checked ON radar(checked_at);
 CREATE TABLE IF NOT EXISTS route_state (
   origin TEXT NOT NULL, destination TEXT NOT NULL, cabin TEXT NOT NULL,
   last_full TEXT, last_reason TEXT,
+  last_tried TEXT,                 -- last time we asked Google, even if it refused (a route is asked at most twice a day)
   PRIMARY KEY (origin, destination, cabin)
 );
 -- Seatdip: calendars, new alerts, sign-in codes, chat, app

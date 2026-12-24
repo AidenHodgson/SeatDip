@@ -120,7 +120,7 @@ export function welcomeEmail(name, link, routes, origin) {
        <a href="${link}" style="display:inline-block;background:#1c1c1e;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px">Turn on my alerts</a>
        <p style="margin:18px 0 0"><b>What happens next</b></p>
        <ul style="padding-left:18px;margin:6px 0 0;color:#3a3a3e">
-         <li>Seatdip checks your routes a few times a day.</li>
+         <li>Seatdip checks your routes about twice a day.</li>
          <li>You only get an email for a real sale: at least 30% under the usual price.</li>
          <li>Your link is your login, so keep this email. You can also sign in with a code any time.</li></ul>`),
     text: `Welcome, ${name}.\n\nConfirm your email and turn on your alerts:\n${link}\n\nSeatdip is already watching ${routes} routes from ${origin}. You only get an email for a real sale. Your link is your login, so keep this email.`,

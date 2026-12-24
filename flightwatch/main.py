@@ -25,7 +25,9 @@ ROUTES_PER_RUN = 11
 RADAR_EVERY_HOURS = 3     # the Explore scan is about 18 requests, so it doesn't run every hour
 MAX_RADAR_PER_RUN = 15    # extra full checks for routes the radar flagged
 BIG_SALE_PCT = 40         # "only the biggest sales" alert mode
-MIN_HOURS_BETWEEN = 3     # don't fully re-check a route more often than this unless flagged
+# Ask Google about a route at most twice a day (Aiden, Dec 24, 2026), counting tries Google refused and routes the
+# radar flagged. Just under 12 so an hourly run doesn't push it to 13.
+MIN_HOURS_BETWEEN = 11.5
 # D1's free plan allows 100,000 rows written a day for the whole Cloudflare account (Basecamp shares it).
 # The checker stops for the day once it has written this many, leaving the rest for the site and Basecamp.
 WRITE_BUDGET = int(os.environ.get("WRITE_BUDGET") or 60000)
@@ -371,30 +373,35 @@ def run(test=False, dry_run=False):
             flagged = radar.run_scan(db, {(k[0], k[1]) for k in groups}, slot, extra_origins=sorted(homes))
         except Exception as e:
             log.warning("radar failed, carrying on with the regular checks: %s", e)
-    last_full = {(r["origin"], r["destination"], r["cabin"]): r["last_full"]
-                 for r in db.query("SELECT origin, destination, cabin, last_full FROM route_state")}
+    state = db.query("SELECT origin, destination, cabin, last_full, last_tried FROM route_state")
+    last_tried = {(r["origin"], r["destination"], r["cabin"]): r["last_tried"] for r in state if r["last_tried"]}
+    last_seen = {(r["origin"], r["destination"], r["cabin"]): r["last_tried"] or r["last_full"] for r in state}
+
+    def hours_since(last):
+        return 1000 if not last else max(0.5, (time.time() - _ts(last)) / 3600)
+
+    def due(key):
+        return hours_since(last_seen.get(key[:3])) >= MIN_HOURS_BETWEEN
 
     def priority(key):
-        last = last_full.get(key[:3])
-        hours = 1000 if not last else max(0.5, (time.time() - _ts(last)) / 3600)
-        return hours * (1 + 0.5 * (len({w["user_id"] for w in groups[key]}) - 1))
+        return hours_since(last_seen.get(key[:3])) * (1 + 0.5 * (len({w["user_id"] for w in groups[key]}) - 1))
 
-    urgent = [k for k in groups if (k[0], k[1]) in flagged][:MAX_RADAR_PER_RUN]
+    urgent = [k for k in groups if (k[0], k[1]) in flagged
+              and hours_since(last_tried.get(k[:3])) >= MIN_HOURS_BETWEEN][:MAX_RADAR_PER_RUN]
     rest = sorted((k for k in groups if k not in urgent), key=priority, reverse=True)
     budget = int(os.environ.get("ROUTES_PER_RUN", ROUTES_PER_RUN))
     # Keep a few slots for seeded routes so they get checked even when watched routes are all due (Dec 12, 2026)
     reserve = seeds.reserved() if seeds.enabled() else 0
-    chosen = urgent + [k for k in rest if priority(k) >= MIN_HOURS_BETWEEN][:max(1, budget - reserve)]
+    chosen = urgent + [k for k in rest if due(k)][:max(1, budget - reserve)]
     reasons = {k: flagged[(k[0], k[1])] for k in urgent}
     groups = {k: groups[k] for k in chosen}
     # Seeded routes (popular routes from the biggest US airports, see seeds.py) use the room left in this run,
-    # about once a day each. Nobody watches them, so they never alert; they keep route pages priced.
+    # every few days each. Nobody watches them, so they never alert; they keep route pages priced.
     seeded = []
     if seeds.enabled():
         room = max(0, budget - (len(chosen) - len(urgent)))
         watched = {k[:3] for k in groups} | {route_key(w)[:3] for w in expanded}
-        hours_since = lambda last: max(0.5, (time.time() - _ts(last)) / 3600)
-        for w in seeds.pick(watched, last_full, hours_since, limit=min(room, seeds.per_run())):
+        for w in seeds.pick(watched, last_seen, hours_since, limit=min(room, seeds.per_run())):
             k = route_key(w)
             groups[k] = [w]
             reasons[k] = "seed"
@@ -418,6 +425,10 @@ def run(test=False, dry_run=False):
         if is_blocked(checker):
             log.warning("Google is refusing searches (HTTP 429). Stopping this run; the next one will try again.")
             break
+        if not dry_run:  # counts even if Google refuses, so a failing route isn't asked about again every hour
+            db.execute("""INSERT INTO route_state (origin, destination, cabin, last_tried) VALUES (?, ?, ?, datetime('now'))
+                          ON CONFLICT(origin, destination, cabin) DO UPDATE SET last_tried = excluded.last_tried""",
+                       [origin, dest, cabin])
         months = max(w["months_ahead"] for w in ws)
         history, days_seen = route_history(db, origin, dest, cabin)
         normal = deals.baseline(history, days_seen)
