@@ -513,6 +513,53 @@ def test_price_checker_counts_429s_and_stops(monkeypatch):
     assert pc.throttled == 2 and len(calls) == 6  # 3 tries for each of 2 dates, then no more requests
 
 
+def test_scattered_refusals_also_stop_the_run(monkeypatch):
+    from datetime import date
+    from flightwatch import search
+    n = [0]
+
+    def every_other(client, url):
+        n[0] += 1
+        if n[0] % 4:  # three refusals (one date), then one answer
+            raise RuntimeError("HTTP 429")
+        return []
+
+    monkeypatch.setattr(search, "fetch_payload", every_other)
+    monkeypatch.setattr(search.time, "sleep", lambda s: None)
+    pc = search.PriceChecker(pause=None)
+    for _ in range(40):
+        pc.check("ATL", "FCO", "ECONOMY", date(2027, 3, 1), 7)
+    assert pc.blocked() and pc.refused == pc.refuse_limit and pc.throttled < pc.stop_after
+
+
+def test_google_pause_grows_skips_runs_and_clears(monkeypatch):
+    db = FakeD1(); _setup(db, None)
+    main.save_google_pause(db, False)
+    assert main.google_pause(db) == ("", 0)
+    main.save_google_pause(db, True)
+    first = main.google_pause(db)
+    main.save_google_pause(db, True)
+    second = main.google_pause(db)
+    assert (first[1], second[1]) == (1, 2) and second[0] > first[0]
+    monkeypatch.delenv("FORCE_CHECK")
+    _run(monkeypatch, db, FakeChecker(900, 900, 700))
+    assert db.query("SELECT COUNT(*) AS n FROM checks")[0]["n"] == 0  # paused, so nothing was searched
+    monkeypatch.setenv("FORCE_CHECK", "1")
+    _run(monkeypatch, db, FakeChecker(900, 900, 700))
+    assert main.google_pause(db) == ("", 0)  # a clean run clears it
+
+
+def test_new_places_are_known_everywhere():
+    import json
+    from pathlib import Path
+    from flightwatch import data, mailer, seeds
+    places = json.loads((Path(__file__).parent.parent / "data" / "places.json").read_text(encoding="utf-8"))
+    for code, name, region in places["extra_airports"]:
+        assert data.region_of(code) == region, code
+    for r in seeds.routes():
+        assert r["destination"] in mailer.CITY and data.region_of(r["destination"]) != "other"
+
+
 def test_seeded_routes_fill_spare_room_and_never_alert(monkeypatch):
     # Popular routes from big US airports get checked once a day with nobody watching (Dec 12, 2026)
     monkeypatch.setenv("SEEDS", "1")

@@ -18,6 +18,7 @@ export const AIRPORTS = [
   ["MIA", "Miami", "us"], ["MSP", "Minneapolis", "us"], ["BNA", "Nashville", "us"], ["MSY", "New Orleans", "us"], ["JFK", "New York JFK", "us"],
   ["EWR", "Newark", "us"], ["MCO", "Orlando", "us"], ["PHL", "Philadelphia", "us"], ["PHX", "Phoenix", "us"], ["SAN", "San Diego", "us"],
   ["SFO", "San Francisco", "us"], ["SEA", "Seattle", "us"], ["TPA", "Tampa", "us"], ["DCA", "Washington Reagan", "us"], ["IAD", "Washington Dulles", "us"],
+  ["STL", "St. Louis", "us"], ["MCI", "Kansas City", "us"], ["IND", "Indianapolis", "us"], ["PIT", "Pittsburgh", "us"], ["CVG", "Cincinnati", "us"],
   ["HNL", "Honolulu", "us"], ["OGG", "Maui", "us"], ["ANC", "Anchorage", "us"], ["SJU", "San Juan", "caribbean"],
   ["YYZ", "Toronto", "canada"], ["YUL", "Montreal", "canada"], ["YVR", "Vancouver", "canada"], ["YYC", "Calgary", "canada"],
   ["CUN", "Cancun", "latam"], ["MEX", "Mexico City", "latam"], ["SJO", "San Jose, Costa Rica", "latam"], ["LIR", "Liberia, Costa Rica", "latam"],
@@ -86,6 +87,8 @@ export const PACKS = {
              dests: ["OPO", "SVQ", "NAP", "NCE", "DBV", "SPU", "BRU", "VCE"] },
   us: { name: "U.S. cities", blurb: "West Coast, Vegas, Denver, Boston, New York and Miami", nights: [3, 5],
         dests: ["LAX", "SFO", "SEA", "LAS", "DEN", "BOS", "JFK", "MIA", "SAN"] },
+  latin: { name: "Central and South America", blurb: "Guatemala, Panama, Colombia, Ecuador, Peru, Chile, Brazil and Argentina", nights: [5, 10],
+           dests: ["GUA", "PTY", "SJO", "BOG", "MDE", "CTG", "UIO", "LIM", "CUZ", "SCL", "GIG", "EZE"] },
   world: { name: "Farther away", blurb: "Dubai, Cape Town, Sydney, Auckland and South America", nights: [7, 14],
            dests: ["DXB", "CPT", "SYD", "AKL", "LIM", "GRU", "EZE", "BOG", "MEX", "TLV"] },
 };
@@ -118,6 +121,19 @@ export const NEARBY = {
     LAX: [["BUR", 0.5], ["LGB", 0.5], ["SNA", 1], ["ONT", 1], ["SAN", 2]],
     SFO: [["OAK", 0.5], ["SJC", 1], ["SMF", 2]],
     SEA: [["PDX", 3], ["YVR", 3]],
+    EWR: [["JFK", 1], ["LGA", 1], ["PHL", 1.5]],
+    LGA: [["JFK", 0.5], ["EWR", 1], ["PHL", 2]],
+    FLL: [["MIA", 0.5], ["PBI", 1], ["RSW", 2]],
+    SAN: [["SNA", 1.5], ["LAX", 2]],
+    BWI: [["DCA", 1], ["IAD", 1], ["PHL", 2]],
+    DCA: [["IAD", 0.5], ["BWI", 1], ["RIC", 2]],
+    MDW: [["ORD", 0.5], ["MKE", 1.5]],
+    PDX: [["SEA", 3]],
+    STL: [["IND", 4], ["MCI", 4]],
+    MCI: [["STL", 4]],
+    IND: [["CVG", 2], ["SDF", 2], ["CMH", 3], ["ORD", 3.5]],
+    PIT: [["CLE", 2], ["CMH", 3]],
+    CVG: [["SDF", 1.5], ["IND", 2], ["CMH", 2]],
 }
 export const NEARBY_SAVINGS = [100, 150, 200, 300];
 
@@ -127,6 +143,8 @@ export const NEARBY_SAVINGS = [100, 150, 200, 300];
 export const SIGNUP_ORIGINS = [
   "ATL", "SAV", "CHS", "CLT", "RDU", "BNA", "MCO", "TPA", "MIA", "IAD", "PHL", "JFK", "BOS",
   "ORD", "DTW", "MSP", "DFW", "IAH", "AUS", "DEN", "PHX", "LAS", "LAX", "SFO", "SEA",
+  // Dec 24, 2026: the rest of the biggest US airports
+  "EWR", "LGA", "FLL", "SLC", "SAN", "BWI", "DCA", "HNL", "MDW", "PDX", "MSY", "STL", "MCI", "IND", "PIT", "CVG",
 ];
 export const MAX_USERS = 200;
 export const SIGNUPS_PER_IP_PER_DAY = 3;
@@ -144,6 +162,8 @@ export const PICK_GROUPS = [
   ["Beaches", [["CUN", "Cancún"], ["SJU", "San Juan"], ["PUJ", "Punta Cana"], ["MBJ", "Montego Bay"], ["NAS", "Nassau"], ["HNL", "Honolulu"]]],
   ["Europe", [["LHR", "London"], ["CDG", "Paris"], ["FCO", "Rome"], ["BCN", "Barcelona"], ["LIS", "Lisbon"], ["DUB", "Dublin"], ["AMS", "Amsterdam"], ["ATH", "Athens"]]],
   ["Canada and Mexico", [["YYZ", "Toronto"], ["YVR", "Vancouver"], ["MEX", "Mexico City"]]],
+  ["Central and South America", [["GUA", "Guatemala"], ["PTY", "Panama"], ["SJO", "Costa Rica"], ["BOG", "Bogotá"], ["MDE", "Medellín"], ["CTG", "Cartagena"],
+    ["LIM", "Lima"], ["UIO", "Quito"], ["SCL", "Santiago"], ["GIG", "Rio"], ["EZE", "Buenos Aires"]]],
   ["Farther", [["HND", "Tokyo"], ["ICN", "Seoul"], ["BKK", "Bangkok"], ["SYD", "Sydney"]]],
 ];
 export const PICK_CODES = new Set(PICK_GROUPS.flatMap(([, xs]) => xs.map(([c]) => c)));

@@ -7,13 +7,15 @@ import { c } from "@/lib/theme";
 
 // Same questions as the site's /start (Dec 12, 2026): home, places, when, airlines, how often, email.
 const HOMES: [string, string][] = [["ATL", "Atlanta"], ["CLT", "Charlotte"], ["BNA", "Nashville"], ["SAV", "Savannah"], ["JFK", "New York"], ["ORD", "Chicago"],
-  ["DFW", "Dallas"], ["DEN", "Denver"], ["LAX", "Los Angeles"], ["MCO", "Orlando"], ["MIA", "Miami"], ["BOS", "Boston"]];
+  ["DFW", "Dallas"], ["DEN", "Denver"], ["LAX", "Los Angeles"], ["MCO", "Orlando"], ["MIA", "Miami"], ["BOS", "Boston"], ["SFO", "San Francisco"], ["SEA", "Seattle"]];
 const PLACES: [string, [string, string][]][] = [
   ["U.S. cities", [["JFK", "New York"], ["LAX", "Los Angeles"], ["LAS", "Las Vegas"], ["MIA", "Miami"], ["MCO", "Orlando"], ["DEN", "Denver"],
     ["ORD", "Chicago"], ["BOS", "Boston"], ["MSY", "New Orleans"], ["SFO", "San Francisco"], ["SEA", "Seattle"], ["SAN", "San Diego"]]],
   ["Beaches", [["CUN", "Cancún"], ["SJU", "San Juan"], ["PUJ", "Punta Cana"], ["MBJ", "Montego Bay"], ["NAS", "Nassau"], ["HNL", "Honolulu"]]],
   ["Europe", [["LHR", "London"], ["CDG", "Paris"], ["FCO", "Rome"], ["BCN", "Barcelona"], ["LIS", "Lisbon"], ["DUB", "Dublin"], ["AMS", "Amsterdam"], ["ATH", "Athens"]]],
   ["Canada and Mexico", [["YYZ", "Toronto"], ["YVR", "Vancouver"], ["MEX", "Mexico City"]]],
+  ["Central and South America", [["GUA", "Guatemala"], ["PTY", "Panama"], ["SJO", "Costa Rica"], ["BOG", "Bogotá"], ["MDE", "Medellín"], ["CTG", "Cartagena"],
+    ["LIM", "Lima"], ["UIO", "Quito"], ["SCL", "Santiago"], ["GIG", "Rio"], ["EZE", "Buenos Aires"]]],
   ["Farther", [["HND", "Tokyo"], ["ICN", "Seoul"], ["BKK", "Bangkok"], ["SYD", "Sydney"]]],
 ];
 const WINDOWS: [string, string][] = [["summer", "Summer"], ["winter", "Winter break"], ["spring", "Spring break"], ["weekends", "Long weekends"], ["any", "Any time"]];

@@ -131,6 +131,9 @@ CITY = {
     "SPU": "Split", "VCE": "Venice", "PUJ": "Punta Cana", "MBJ": "Montego Bay", "NAS": "Nassau",
     "AUA": "Aruba", "SJO": "San Jose, Costa Rica", "LIR": "Liberia, Costa Rica", "DXB": "Dubai",
     "CPT": "Cape Town", "LIM": "Lima", "GRU": "Sao Paulo", "EZE": "Buenos Aires", "BOG": "Bogota",
+    "GUA": "Guatemala City", "SAL": "San Salvador", "PTY": "Panama City", "BZE": "Belize City", "MDE": "Medellin", "CTG": "Cartagena", "UIO": "Quito",
+    "CUZ": "Cusco", "SCL": "Santiago", "GIG": "Rio de Janeiro", "MVD": "Montevideo", "LPB": "La Paz", "ASU": "Asuncion",
+    "STL": "St. Louis", "MCI": "Kansas City", "IND": "Indianapolis", "PIT": "Pittsburgh", "CVG": "Cincinnati", "SLC": "Salt Lake City",
     "TLV": "Tel Aviv", "SAN": "San Diego", "CUN": "Cancun",
 }
 

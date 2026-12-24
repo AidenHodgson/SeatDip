@@ -24,8 +24,8 @@ _REGIONS = {
                           "OPO SVQ NAP NCE DBV SPU BRU VCE MRS",
     ExploreRegion.ASIA: "HND NRT KIX ICN HKG SIN BKK TPE MNL SGN HAN DEL BOM KUL PVG DPS DXB DOH TLV",
     ExploreRegion.NORTH_AMERICA: "YYZ YUL YVR YYC CUN MEX SJO LIR SJU PUJ MBJ NAS AUA HNL OGG LAX SFO SEA LAS "
-                                 "DEN BOS JFK MIA SAN ORD DFW",
-    ExploreRegion.SOUTH_AMERICA: "LIM GRU EZE BOG",
+                                 "DEN BOS JFK MIA SAN ORD DFW GUA SAL PTY BZE",
+    ExploreRegion.SOUTH_AMERICA: "LIM GRU EZE BOG MDE CTG UIO CUZ SCL GIG MVD LPB ASU",
     ExploreRegion.AFRICA: "CPT",
     ExploreRegion.OCEANIA: "SYD AKL",
 }

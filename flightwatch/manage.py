@@ -19,6 +19,7 @@ ROUTE_PACKS = {
     "beach": ((4, 7), ["CUN", "SJU", "PUJ", "MBJ", "NAS", "AUA", "SJO", "LIR", "HNL", "OGG"]),
     "europe2": ((5, 10), ["OPO", "SVQ", "NAP", "NCE", "DBV", "SPU", "BRU", "VCE"]),
     "us": ((3, 5), ["LAX", "SFO", "SEA", "LAS", "DEN", "BOS", "JFK", "MIA", "SAN"]),
+    "latin": ((5, 10), ["GUA", "PTY", "SJO", "BOG", "MDE", "CTG", "UIO", "LIM", "CUZ", "SCL", "GIG", "EZE"]),
     "world": ((7, 14), ["DXB", "CPT", "SYD", "AKL", "LIM", "GRU", "EZE", "BOG", "MEX", "TLV"]),
 }
 

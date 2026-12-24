@@ -1,17 +1,19 @@
-"""Seeded routes: popular routes from the biggest US airports, checked about once a day even when nobody
+"""Seeded routes: popular routes from the biggest US airports, checked about every 2 days even when nobody
 watches them, so their route pages have real prices for Google and for people browsing (Aiden, Dec 12, 2026).
 
 Rules:
-- Watched routes come first, but each run keeps SEEDS_RESERVED (4) slots for seeds, and seeds also take any other
-  room watched routes leave (SEEDS_PER_RUN, default 8, at most). About 100 to 190 seed checks a day.
-- A seed is re-checked at most once a day (SEED_HOURS), with one trip length.
+- Watched routes come first, but each run keeps SEEDS_RESERVED (5) slots for seeds, and seeds also take any other
+  room watched routes leave (SEEDS_PER_RUN, default 8, at most). About 120 seed checks a day. Adding
+  routes here doesn't add Google searches, it only makes each one come around less often.
+- A seed is re-checked at most every 2 days (SEED_HOURS), with one trip length.
 - Seeds never send alerts. Once someone watches the same route, it's a normal watched route.
 - Turn them off with SEEDS=0 in the environment.
 """
 import os
 
 # The 10 busiest US airports by passengers (FAA, 2024).
-SEED_ORIGINS = ["ATL", "DFW", "DEN", "ORD", "LAX", "JFK", "CLT", "LAS", "MCO", "MIA"]
+SEED_ORIGINS = ["ATL", "DFW", "DEN", "ORD", "LAX", "JFK", "CLT", "LAS", "MCO", "MIA",
+                "SFO"]  # San Francisco added Dec 24, 2026
 
 # Destination, nights. Mostly US cities (Aiden wants more US routes), plus the most popular trips abroad.
 SEED_DESTS = [
@@ -20,7 +22,11 @@ SEED_DESTS = [
     ("CUN", 5), ("SJU", 5), ("LHR", 7), ("CDG", 7), ("FCO", 7),
 ]
 
-SEED_HOURS = 24
+# Latin America, only from the airports with the most flights there (Dec 24, 2026)
+LATIN_ORIGINS = ["ATL", "MIA", "JFK", "DFW", "LAX"]
+LATIN_DESTS = [("GUA", 5), ("BOG", 5), ("MDE", 5), ("CTG", 5), ("LIM", 7), ("UIO", 7), ("GIG", 7)]
+
+SEED_HOURS = 48
 SEEDS_PER_RUN = 8  # default; SEEDS_PER_RUN in the environment overrides it
 SEED_MONTHS = 6
 
@@ -29,7 +35,7 @@ def per_run():
     return int(os.environ.get("SEEDS_PER_RUN") or SEEDS_PER_RUN)
 
 
-RESERVED = 4  # slots kept for seeds in every run; SEEDS_RESERVED in the environment overrides it
+RESERVED = 5  # slots kept for seeds in every run; SEEDS_RESERVED in the environment overrides it
 
 
 def reserved():
@@ -44,7 +50,7 @@ def routes(cabin="ECONOMY"):
     """Every seeded route as a pseudo-watch (no person behind it, so no alerts)."""
     out = []
     for origin in SEED_ORIGINS:
-        for dest, nights in SEED_DESTS:
+        for dest, nights in SEED_DESTS + (LATIN_DESTS if origin in LATIN_ORIGINS else []):
             if dest == origin:
                 continue
             out.append({"id": None, "user_id": None, "seed": True, "origin": origin, "destination": dest,

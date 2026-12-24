@@ -38,7 +38,12 @@ class PriceChecker:
         self.client = SearchDates()  # only used for its HTTP client and rate limits
         self.pause = pause           # randomized gap between searches, to keep a gentle pace
         self.throttled = 0           # dates in a row that Google refused with "too many requests" (429)
+        self.refused = 0             # dates refused in total this run; a few in between successes still means slow down
+        self.refuse_limit = 8
         self.stop_after = 4          # once this many in a row are refused, stop searching for the rest of the run
+
+    def blocked(self):
+        return self.throttled >= self.stop_after or self.refused >= self.refuse_limit
 
     def check(self, origin, destination, cabin, depart, nights):
         """Cheapest round trip for one departure date, plus Google's price insights.
@@ -49,7 +54,7 @@ class PriceChecker:
         "prices are currently low/typical/high"; they're None if Google didn't
         include them.
         """
-        if self.throttled >= self.stop_after:
+        if self.blocked():
             return None  # Google is refusing us; asking again only adds a minute of waiting per date
         if origin not in Airport.__members__ or destination not in Airport.__members__:
             log.warning("unknown airport code in %s-%s, skipping", origin, destination)
@@ -88,6 +93,7 @@ class PriceChecker:
                     continue
                 if "429" in str(e):
                     self.throttled += 1
+                    self.refused += 1
                 log.warning("search failed %s-%s %s: %s", origin, destination, depart, e)
                 return None
         self.throttled = 0

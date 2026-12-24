@@ -43,6 +43,71 @@
    "INN",
    "Innsbruck",
    "europe"
+  ],
+  [
+   "GUA",
+   "Guatemala City",
+   "latam"
+  ],
+  [
+   "SAL",
+   "San Salvador",
+   "latam"
+  ],
+  [
+   "PTY",
+   "Panama City",
+   "latam"
+  ],
+  [
+   "BZE",
+   "Belize City",
+   "latam"
+  ],
+  [
+   "MDE",
+   "Medellin",
+   "latam"
+  ],
+  [
+   "CTG",
+   "Cartagena",
+   "latam"
+  ],
+  [
+   "UIO",
+   "Quito",
+   "latam"
+  ],
+  [
+   "CUZ",
+   "Cusco",
+   "latam"
+  ],
+  [
+   "SCL",
+   "Santiago",
+   "latam"
+  ],
+  [
+   "GIG",
+   "Rio de Janeiro",
+   "latam"
+  ],
+  [
+   "MVD",
+   "Montevideo",
+   "latam"
+  ],
+  [
+   "LPB",
+   "La Paz",
+   "latam"
+  ],
+  [
+   "ASU",
+   "Asuncion",
+   "latam"
   ]
  ],
  "places": {
@@ -773,6 +838,112 @@
    ],
    "lat": 51.13,
    "lon": -114.01
+  },
+  "GUA": {
+   "vibes": [
+    "culture",
+    "mountains"
+   ],
+   "lat": 14.58,
+   "lon": -90.53
+  },
+  "SAL": {
+   "vibes": [
+    "beach",
+    "mountains"
+   ],
+   "lat": 13.44,
+   "lon": -89.06
+  },
+  "PTY": {
+   "vibes": [
+    "city",
+    "beach"
+   ],
+   "lat": 9.07,
+   "lon": -79.38
+  },
+  "BZE": {
+   "vibes": [
+    "beach",
+    "culture"
+   ],
+   "lat": 17.54,
+   "lon": -88.31
+  },
+  "MDE": {
+   "vibes": [
+    "city",
+    "nightlife",
+    "mountains"
+   ],
+   "lat": 6.16,
+   "lon": -75.42
+  },
+  "CTG": {
+   "vibes": [
+    "beach",
+    "culture"
+   ],
+   "lat": 10.44,
+   "lon": -75.51
+  },
+  "UIO": {
+   "vibes": [
+    "culture",
+    "mountains"
+   ],
+   "lat": -0.13,
+   "lon": -78.36
+  },
+  "CUZ": {
+   "vibes": [
+    "culture",
+    "mountains"
+   ],
+   "lat": -13.54,
+   "lon": -71.94
+  },
+  "SCL": {
+   "vibes": [
+    "city",
+    "mountains"
+   ],
+   "lat": -33.39,
+   "lon": -70.79
+  },
+  "GIG": {
+   "vibes": [
+    "beach",
+    "nightlife",
+    "city"
+   ],
+   "lat": -22.81,
+   "lon": -43.25
+  },
+  "MVD": {
+   "vibes": [
+    "city",
+    "beach"
+   ],
+   "lat": -34.84,
+   "lon": -56.03
+  },
+  "LPB": {
+   "vibes": [
+    "culture",
+    "mountains"
+   ],
+   "lat": -16.51,
+   "lon": -68.19
+  },
+  "ASU": {
+   "vibes": [
+    "city",
+    "culture"
+   ],
+   "lat": -25.24,
+   "lon": -57.52
   }
  }
 }

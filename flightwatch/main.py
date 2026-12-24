@@ -19,7 +19,10 @@ from .search import PriceChecker, booking_link, sample_departures
 
 log = logging.getLogger("flightwatch")
 HISTORY_DAYS = 60
-ROUTES_PER_RUN = 25       # full checks per run (runs are about hourly), about 6 to 8 minutes
+# Full checks per run (runs are about hourly), seeded routes included. Was 25 until Dec 24, 2026: about 460 checks
+# (8,000 Google searches) a day got us refused from Dec 16 on. 11 a run is about 5,000 searches a day.
+ROUTES_PER_RUN = 11
+RADAR_EVERY_HOURS = 3     # the Explore scan is about 18 requests, so it doesn't run every hour
 MAX_RADAR_PER_RUN = 15    # extra full checks for routes the radar flagged
 BIG_SALE_PCT = 40         # "only the biggest sales" alert mode
 MIN_HOURS_BETWEEN = 3     # don't fully re-check a route more often than this unless flagged
@@ -35,6 +38,38 @@ THROTTLE_STOP = 4
 # become the route's `latest` check (today's prices), and the route stays due so the next run re-checks it.
 COMPLETE_SHARE = 0.6
 SEARCH_PAUSE = (0.4, 1.0) # seconds between Google searches, randomized, to keep a gentle pace
+
+
+def is_blocked(checker):
+    """True once Google has refused enough searches that this run should stop."""
+    if hasattr(checker, "blocked"):
+        return checker.blocked()
+    return getattr(checker, "throttled", 0) >= THROTTLE_STOP
+
+
+# When Google refuses a run, later runs sit out for a while instead of asking again every hour: 2 hours, then 4,
+# then 6. A run that finishes without being refused clears it. Kept in settings as "until|times in a row".
+PAUSE_HOURS = (2, 4, 6)
+
+
+def google_pause(db):
+    rows = db.query("SELECT value FROM settings WHERE key = 'google_pause'")
+    until, _, times = ((rows[0]["value"] if rows else "") or "").partition("|")
+    return until, int(times or 0)
+
+
+def save_google_pause(db, blocked):
+    _, times = google_pause(db)
+    if not blocked and not times:
+        return
+    value = ""
+    if blocked:
+        hours = PAUSE_HOURS[min(times, len(PAUSE_HOURS) - 1)]
+        until = datetime.now(timezone.utc) + timedelta(hours=hours)
+        value = f"{until:%Y-%m-%d %H:%M:%S}|{times + 1}"
+        log.warning("Google is refusing searches. Next check in about %d hours.", hours)
+    db.execute("INSERT INTO settings (key, value, updated_at) VALUES ('google_pause', ?, datetime('now')) "
+               "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at", [value])
 
 
 def load_watches(db):
@@ -287,6 +322,10 @@ def run(test=False, dry_run=False):
         if last:
             log.info("A check already started at %s UTC. Skipping this one.", last[0]["value"])
             return
+        until, _ = google_pause(db)
+        if until > datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"):
+            log.info("Google refused recent searches, so checks are paused until %s UTC.", until)
+            return
     used = 0 if dry_run else writes_today(db)
     if used >= WRITE_BUDGET and not test:
         log.warning("Write budget used up today (%d of %d rows). Skipping until midnight UTC.", used, WRITE_BUDGET)
@@ -325,7 +364,7 @@ def run(test=False, dry_run=False):
         every = 10 if total <= 60 else 14
     slot = int(time.time() // 3600)
     flagged = {}
-    if os.environ.get("RADAR", "1") != "0" and not dry_run:
+    if os.environ.get("RADAR", "1") != "0" and not dry_run and slot % RADAR_EVERY_HOURS == 0:
         try:
             homes = {w["origin"] for w in watches}
             homes |= {r["origin"] for r in db.query("SELECT DISTINCT origin FROM budget_watches WHERE active = 1")}
@@ -376,7 +415,7 @@ def run(test=False, dry_run=False):
             log.warning("Write budget reached (%d rows today). Stopping checks until midnight UTC.",
                         used + db.rows_written)
             break
-        if getattr(checker, "throttled", 0) >= THROTTLE_STOP:
+        if is_blocked(checker):
             log.warning("Google is refusing searches (HTTP 429). Stopping this run; the next one will try again.")
             break
         months = max(w["months_ahead"] for w in ws)
@@ -390,7 +429,7 @@ def run(test=False, dry_run=False):
         school_keys = {w.get("user_school") for w in ws if w.get("user_school")}
         plan += [x for x in schools.break_departures(school_keys, months, nights) if x not in plan]
         for depart, n in plan:
-            if getattr(checker, "throttled", 0) >= THROTTLE_STOP:
+            if is_blocked(checker):
                 break
             r = checker.check(origin, dest, cabin, depart, n)
             if r is None:
@@ -440,6 +479,9 @@ def run(test=False, dry_run=False):
             if not deals.should_alert(deal["price"], recent_alerts.get(w["id"], [])):
                 continue
             candidates.append((w, deal))
+
+    if not dry_run:
+        save_google_pause(db, is_blocked(checker))
 
     per_user = sort_out(db, candidates, route_low)
 

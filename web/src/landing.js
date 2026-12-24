@@ -294,7 +294,7 @@ export async function aboutPage(env, me) {
       <details><summary>Do I need an account?</summary><p>No. Deals, all fares and every route page are free to browse. An account only adds email alerts.</p></details>
       <details><summary>How is this different from paid deal services?</summary><p>Services like Thrifty Traveler have people hunting deals, including points and mistake fares, for a yearly fee. Seatdip is automatic and free. It watches set routes and uses Google's price data, and it won't catch award (points) deals.</p></details>
       <details><summary>Do I book through Seatdip?</summary><p>No. Links open Google Flights for those exact dates, and you book directly with the airline.</p></details>
-      <details><summary>How fresh are the prices?</summary><p>Checked about every 3 hours. Sale fares can disappear within hours, so check soon when you see one.</p></details>
+      <details><summary>How fresh are the prices?</summary><p>Routes people watch are checked a few times a day, and other popular routes about every two days. Sale fares can disappear within hours, so check soon when you see one.</p></details>
       <details><summary>Which home airports work?</summary><p>${SIGNUP_ORIGINS.length} so far: ${SIGNUP_ORIGINS.map((c) => esc(CITY[c] || c)).join(", ")}. Pick yours when you sign up, and change it anytime in your settings.</p></details>
       <details><summary>How do I stop the emails?</summary><p>Every email links to your page, where you can pause alerts or remove routes.</p></details>
     </div>

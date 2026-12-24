@@ -203,9 +203,14 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
   - Think twice before adding an index to a table that gets lots of inserts (`checks`, `radar`, `explore`),
     and check `meta.rows_written`.
 - **Google is now the real limit on how many routes we check**, not D1. Each full check is about 18 Google Flights
-  searches; `ROUTES_PER_RUN` (25) watched routes a run, hourly. Add routes in steps and watch for 429s.
+  searches; `ROUTES_PER_RUN` (11, seeds included) routes a run, hourly, about 5,000 searches a day. It was 25 until Dec 24, 2026:
+  about 8,000 searches a day got the checker refused from midday Dec 16. New routes share this fixed budget, so they make each
+  route come around less often instead of adding searches. Raise it in small steps, only after a week with no 429s.
+- **Pause after refusals (Dec 24, 2026):** a run stops after 4 refused dates in a row or 8 in total, then checks pause 2, 4, then
+  6 hours (`settings` key `google_pause`, "until|times"). A clean run clears it. The radar scan runs every 3rd hour. The watchdog
+  also emails when fewer than 20 routes got a full check in 24 hours.
 - **Seeded routes** (`flightwatch/seeds.py`, Dec 12, 2026): 17 popular destinations, mostly US cities, from the 10
-  busiest US airports, checked about once a day with one trip length so their route pages have prices. Each run keeps 4
+  busiest US airports plus SFO, and 7 in Latin America from ATL, MIA, JFK, DFW and LAX (Dec 24), checked about every 2 days with one trip length so their route pages have prices. Each run keeps 5
   slots for them (`SEEDS_RESERVED`) plus any room watched routes leave (`SEEDS_PER_RUN`, 8 at most); they never alert, and `route_state.last_reason = 'seed'`.
   `SEEDS=0` turns them off. Rule Aiden agreed: an airport is fully watched once a real user picks it as home; later,
   route pages with about 20 real human views a week should move up to the faster schedule.

@@ -556,6 +556,9 @@ async function watchdog(env) {
   const hours = newest ? (Date.now() - Date.parse(newest.replace(" ", "T") + "Z")) / 3600000 : 999;
   const problems = [];
   if (hours > STALE_HOURS) problems.push(`No price check has finished in ${Math.round(hours)} hours.`);
+  // Runs can finish "fine" while Google refuses most searches (Dec 16 to 24, 2026), so count routes fully checked too
+  const full = await env.DB.prepare("SELECT COUNT(*) AS n FROM route_state WHERE last_full >= datetime('now', '-24 hours')").first();
+  if ((full?.n || 0) < 20) problems.push(`Only ${full?.n || 0} routes got a full price check in the last 24 hours. Google may be refusing searches.`);
   const runs = await recentRuns(env, "check.yml", 5);
   if (runs) {
     const done = runs.filter((x) => x.status === "completed").slice(0, 3);
