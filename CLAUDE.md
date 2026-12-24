@@ -216,6 +216,8 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
   no fares (Google's "Verifying..." bot check, the real cause of the Dec 16 outage) counts as a refusal. Never work around that
   check; the fix is fewer searches or a licensed price source. The radar scan runs every 3rd hour. The watchdog
   also emails when fewer than 20 routes got a full check in 24 hours.
+- **Travelpayouts was tested Dec 24, 2026 and ruled out** as a price source: over its whole 7-day cache, 38 of the 66 watched
+  routes had no usable fare, 27 had a handful, and only ATL-EWR had enough. The test code is in git history (6d31dbd).
 - **Seeded routes** (`flightwatch/seeds.py`, Dec 12, 2026): 17 popular destinations, mostly US cities, from the 10
   busiest US airports plus SFO, and 7 in Latin America from ATL, MIA, JFK, DFW and LAX (Dec 24), checked about every 2 days with one trip length so their route pages have prices. Each run keeps 5
   slots for them (`SEEDS_RESERVED`) plus any room watched routes leave (`SEEDS_PER_RUN`, 8 at most); they never alert, and `route_state.last_reason = 'seed'`.
