@@ -96,6 +96,13 @@ class PriceChecker:
                     self.refused += 1
                 log.warning("search failed %s-%s %s: %s", origin, destination, depart, e)
                 return None
+        if payload is None:
+            # Google answered with its "Verifying..." bot check instead of fares (seen since Dec 16, 2026). That's a no,
+            # the same as a 429, so count it and let the run stop. Don't try to get past it.
+            self.throttled += 1
+            self.refused += 1
+            log.warning("no fares in Google's answer for %s-%s %s (bot check page)", origin, destination, depart)
+            return None
         self.throttled = 0
         if not payload:
             return None
