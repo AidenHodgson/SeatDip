@@ -543,6 +543,16 @@ def test_bot_check_page_counts_as_a_refusal(monkeypatch):
     assert pc.blocked() and len(calls) == pc.stop_after
 
 
+def test_error_response_counts_as_a_refusal(monkeypatch):
+    from datetime import date
+    from flightwatch import search
+    monkeypatch.setattr(search, "fetch_payload", lambda client, url: [None, [["type.googleapis.com/x.ErrorResponse", [13]]]])
+    pc = search.PriceChecker(pause=None)
+    for _ in range(10):
+        assert pc.check("ATL", "GUA", "ECONOMY", date(2027, 3, 1), 5) is None
+    assert pc.blocked()
+
+
 def test_google_pause_grows_skips_runs_and_clears(monkeypatch):
     db = FakeD1(); _setup(db, None)
     main.save_google_pause(db, False)

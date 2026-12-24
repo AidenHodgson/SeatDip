@@ -1,4 +1,5 @@
 """Price lookups through the open-source fli Google Flights scraper."""
+import json
 import logging
 import random
 import time
@@ -96,12 +97,14 @@ class PriceChecker:
                     self.refused += 1
                 log.warning("search failed %s-%s %s: %s", origin, destination, depart, e)
                 return None
-        if payload is None:
-            # Google answered with its "Verifying..." bot check instead of fares (seen since Dec 16, 2026). That's a no,
-            # the same as a 429, so count it and let the run stop. Don't try to get past it.
+        if payload is None or "ErrorResponse" in json.dumps(payload):
+            # Google answered with its "Verifying..." bot check, or an ErrorResponse (its "slow down" answer), instead
+            # of fares (seen since Dec 16, 2026). That's a no, the same as a 429, so count it and let the run stop.
+            # Don't try to get past it.
             self.throttled += 1
             self.refused += 1
-            log.warning("no fares in Google's answer for %s-%s %s (bot check page)", origin, destination, depart)
+            log.warning("no fares in Google's answer for %s-%s %s (%s)", origin, destination, depart,
+                        "bot check page" if payload is None else "slow down answer")
             return None
         self.throttled = 0
         if not payload:
