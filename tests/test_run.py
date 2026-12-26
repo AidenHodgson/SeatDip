@@ -569,6 +569,35 @@ def test_pages_with_the_fares_left_out_stop_the_run(monkeypatch):
     assert pc.blocked() and len(calls) == pc.min_asked
 
 
+def test_refused_run_tries_many_routes_but_goes_deep_only_where_google_answers(monkeypatch):
+    from collections import Counter
+    from flightwatch import search
+    db = FakeD1(); _setup(db, None)
+    dests = "CDG AMS MAD BCN LIS DUB ATH MUC ZRH VIE PRG CPH EDI MXP IST BER BRU NCE OPO VCE".split()
+    for d in dests:
+        db.execute("INSERT INTO watches (user_id, origin, destination) VALUES (1, 'ATL', ?)", [d])
+    monkeypatch.setenv("SEEDS", "0")
+    asked = Counter()
+
+    class Lucky(search.PriceChecker):
+        def __init__(self):
+            super().__init__(pause=None)
+
+        def check(self, o, d, *a):
+            if self.blocked():
+                return None
+            asked[d] += 1; self.asked += 1
+            if d != "LIS":
+                return None
+            self.priced += 1
+            return {"price": 900, "typical": 900, "range_low": 800, "range_high": 1000}
+
+    _run(monkeypatch, db, Lucky())
+    assert set(dests) <= set(asked)                      # every route got a try
+    assert asked["LIS"] > 5 and asked["CDG"] == main.PROBE_DATES
+    assert main.google_pause(db)[1] == 1                 # still a mostly refused run, so the next ones wait
+
+
 def test_a_route_is_asked_at_most_twice_a_day_even_when_refused(monkeypatch):
     db = FakeD1(); _setup(db, None)
     monkeypatch.setattr(main, "MIN_HOURS_BETWEEN", 11.5)

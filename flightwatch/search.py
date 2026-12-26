@@ -45,11 +45,12 @@ class PriceChecker:
         # judge the whole run: after 36 dates (about 3 routes), more than half without a price means we're being refused.
         self.asked = self.priced = 0
         self.min_asked = 36
+        self.probing = False         # main.py sets this while it tries a couple of dates on many routes
         self.stop_after = 4          # once this many in a row are refused, stop searching for the rest of the run
 
     def blocked(self):
         return (self.throttled >= self.stop_after or self.refused >= self.refuse_limit
-                or (self.asked >= self.min_asked and self.priced < self.asked / 2))
+                or (not self.probing and self.asked >= self.min_asked and self.priced < self.asked / 2))
 
     def check(self, origin, destination, cabin, depart, nights):
         """Cheapest round trip for one departure date, plus Google's price insights.

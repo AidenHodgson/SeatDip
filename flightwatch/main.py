@@ -21,7 +21,11 @@ log = logging.getLogger("flightwatch")
 HISTORY_DAYS = 60
 # Full checks per run (runs are about hourly), seeded routes included. Was 25 until Dec 24, 2026: about 460 checks
 # (8,000 Google searches) a day got us refused from Dec 16 on. 11 a run is about 5,000 searches a day.
-ROUTES_PER_RUN = 11
+# Back to 25 on Dec 25, 2026 (Aiden), but a route that prices none of its first PROBE_DATES dates is dropped there, so a
+# refused run asks about 50 dates across 25 routes. Google tends to answer a few routes fully and the rest not at all.
+# Each route is still asked at most twice a day, so the daily total stays the same when Google answers.
+ROUTES_PER_RUN = 25
+PROBE_DATES = 2
 RADAR_EVERY_HOURS = 3     # the Explore scan is about 18 requests, so it doesn't run every hour
 MAX_RADAR_PER_RUN = 15    # extra full checks for routes the radar flagged
 BIG_SALE_PCT = 40         # "only the biggest sales" alert mode
@@ -366,7 +370,7 @@ def run(test=False, dry_run=False):
         every = 10 if total <= 60 else 14
     slot = int(time.time() // 3600)
     flagged = {}
-    if os.environ.get("RADAR", "1") != "0" and not dry_run and slot % RADAR_EVERY_HOURS == 0:
+    if os.environ.get("RADAR", "1") != "0" and not dry_run and slot % RADAR_EVERY_HOURS == 0 and not google_pause(db)[1]:
         try:
             homes = {w["origin"] for w in watches}
             homes |= {r["origin"] for r in db.query("SELECT DISTINCT origin FROM budget_watches WHERE active = 1")}
@@ -415,6 +419,7 @@ def run(test=False, dry_run=False):
                       [f"-{deals.REALERT_DAYS} days"]):
         recent_alerts.setdefault(a["watch_id"], []).append(a["price"])
 
+    checker.probing = True  # each route gets its try; the whole run is judged after the loop
     candidates = []  # (watch, deal) pairs, sorted out per person after every route is checked
     route_low = {}   # (origin, dest, cabin) -> cheapest fare this run
     for (origin, dest, cabin, nights), ws in groups.items():
@@ -439,8 +444,8 @@ def run(test=False, dry_run=False):
         plan = [(d, nights) for d in sample_departures(months, every_days=every)]
         school_keys = {w.get("user_school") for w in ws if w.get("user_school")}
         plan += [x for x in schools.break_departures(school_keys, months, nights) if x not in plan]
-        for depart, n in plan:
-            if is_blocked(checker):
+        for i, (depart, n) in enumerate(plan):
+            if is_blocked(checker) or (i >= PROBE_DATES and not results):
                 break
             r = checker.check(origin, dest, cabin, depart, n)
             if r is None:
@@ -491,6 +496,7 @@ def run(test=False, dry_run=False):
                 continue
             candidates.append((w, deal))
 
+    checker.probing = False
     if not dry_run:
         save_google_pause(db, is_blocked(checker))
 

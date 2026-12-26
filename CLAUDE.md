@@ -207,15 +207,15 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
   - Think twice before adding an index to a table that gets lots of inserts (`checks`, `radar`, `explore`),
     and check `meta.rows_written`.
 - **Google is now the real limit on how many routes we check**, not D1. Each full check is about 18 Google Flights
-  searches; `ROUTES_PER_RUN` (11, seeds included) routes a run at most, and each route at most
+  searches; `ROUTES_PER_RUN` (25, seeds included; a route with no price on its first `PROBE_DATES` (2) dates is dropped for that run) routes a run at most, and each route at most
   twice a day (`MIN_HOURS_BETWEEN`, `route_state.last_tried` counts refused tries too), roughly 3,000 to 3,500 searches a day. It was 25 until Dec 24, 2026:
   about 8,000 searches a day got the checker refused from midday Dec 16. New routes share this fixed budget, so they make each
   route come around less often instead of adding searches. Raise it in small steps, only after a week with no 429s.
-- **Pause after refusals (Dec 24, 2026):** a run stops after 4 refused dates in a row, 8 in total, or once over half of 36+ dates
-  come back without a price (Google also sends normal-looking pages with the fares left out), then checks pause 2, 4, then
+- **Pause after refusals (Dec 24, 2026):** a run stops after 4 clearly refused dates in a row or 8 in total. It counts as refused
+  when over half of 36+ dates come back without a price (Google also sends normal-looking pages with the fares left out), then checks pause 2, 4, then
   6 hours (`settings` key `google_pause`, "until|times"). A clean run clears it. A page with
   no fares (Google's "Verifying..." bot check, the real cause of the Dec 16 outage) counts as a refusal. Never work around that
-  check; the fix is fewer searches or a licensed price source. The radar scan runs every 3rd hour. The watchdog
+  check; the fix is fewer searches or a licensed price source. The radar scan runs every 3rd hour, and not while Google is refusing. The watchdog
   also emails when fewer than 20 routes got a full check in 24 hours.
 - **Travelpayouts was tested Dec 24, 2026 and ruled out** as a price source: over its whole 7-day cache, 38 of the 66 watched
   routes had no usable fare, 27 had a handful, and only ATL-EWR had enough. The test code is in git history (6d31dbd).
