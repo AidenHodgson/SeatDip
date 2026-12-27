@@ -17,7 +17,7 @@ import { asMarkdown, connectorCard, llmsTxt, robotsTxt, sitemapXml, wantsMarkdow
 import { bestPerRoute, fareCard, latestRows, sortFares } from "./board.js";
 import {
   AIRLINES, AIRLINE_CODES, AIRPORTS, CABINS, CABIN_NAMES, CITY, DEFAULT_ORIGIN, DEFAULT_ROUTES,
-  MAX_ROUTES, MAX_USERS, NEARBY, PACKS, REGIONS, SIGNUPS_PER_DAY, SIGNUPS_PER_IP_PER_DAY, SIGNUP_ORIGINS,
+  MAX_ROUTES, MAX_USERS, NEARBY, PACKS, REGIONS, SIGNUPS_PER_DAY, SIGNUPS_PER_IP_PER_DAY, SIGNUP_ORIGINS, wrongHome,
   ALERT_MODE_KEYS, OTHER_PCTS, PICK_CODES, PICK_DEFAULT, airlineName, cleanWindows, regionOf,
 } from "./data.js";
 import {
@@ -379,7 +379,10 @@ async function signup(request, env, ctx) {
   if (open?.value === "0") return back("Sign-ups are closed for the moment.");
   const name = (form.get("name") || "").toString().trim().slice(0, 40);
   const email = (form.get("email") || "").toString().trim().toLowerCase().slice(0, 120);
-  const origin = SIGNUP_ORIGINS.includes(form.get("origin")) ? form.get("origin") : SIGNUP_ORIGINS[0];
+  // Older app builds still offer other airports, so say no instead of quietly signing them up from Atlanta
+  const asked = String(form.get("origin") || SIGNUP_ORIGINS[0]).toUpperCase();
+  if (!SIGNUP_ORIGINS.includes(asked)) return back(`${wrongHome()}.`);
+  const origin = asked;
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return back("Please enter your first name and a real email.");
 
   const ip = request.headers.get("cf-connecting-ip") || "";

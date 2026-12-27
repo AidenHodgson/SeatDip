@@ -34,7 +34,7 @@ export function startPage(url, signupsOpen) {
           <p class="eyebrow">Step 1 of 6</p>
           <h1>Where do you fly from?</h1>
           <label>Home airport <select name="origin" id="origin">${origins.map((c) => `<option value="${c}"${c === "ATL" ? " selected" : ""}>${esc(CITY[c] || c)} (${c})</option>`).join("")}</select></label>
-          <label class="inline" style="margin-top:12px"><input type="checkbox" name="nearby_on" value="1" checked>
+          <label class="inline" style="margin-top:12px"><input type="checkbox" name="nearby_on" value="1">
             <span>Also check airports within about 4 hours' drive <span class="muted small" id="nearbyList"></span></span></label>
           <p class="muted small">Seatdip only tells you about a nearby airport when it's at least $150 cheaper than flying from home.</p>
         </section>

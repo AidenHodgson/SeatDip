@@ -6,8 +6,8 @@ import { B, Btn, Field, Glass, Muted, Pill, Pills, Screen, T, Title } from "@/li
 import { c } from "@/lib/theme";
 
 // Same questions as the site's /start (Dec 12, 2026): home, places, when, airlines, how often, email.
-const HOMES: [string, string][] = [["ATL", "Atlanta"], ["CLT", "Charlotte"], ["BNA", "Nashville"], ["SAV", "Savannah"], ["JFK", "New York"], ["ORD", "Chicago"],
-  ["DFW", "Dallas"], ["DEN", "Denver"], ["LAX", "Los Angeles"], ["MCO", "Orlando"], ["MIA", "Miami"], ["BOS", "Boston"], ["SFO", "San Francisco"], ["SEA", "Seattle"]];
+// Atlanta only since Dec 27, 2026. Keep in sync with SIGNUP_ORIGINS in web/src/data.js.
+const HOMES: [string, string][] = [["ATL", "Atlanta"]];
 const PLACES: [string, [string, string][]][] = [
   ["U.S. cities", [["JFK", "New York"], ["LAX", "Los Angeles"], ["LAS", "Las Vegas"], ["MIA", "Miami"], ["MCO", "Orlando"], ["DEN", "Denver"],
     ["ORD", "Chicago"], ["BOS", "Boston"], ["MSY", "New Orleans"], ["SFO", "San Francisco"], ["SEA", "Seattle"], ["SAN", "San Diego"]]],
@@ -49,7 +49,7 @@ export default function Setup() {
     setWindows(next.length ? next : ["any"]);
   };
   const steps = [
-    { q: "Where do you fly from?", sub: "Your home airport. Seatdip also checks airports a short drive away." },
+    { q: "Where do you fly from?", sub: "Just Atlanta for now. You pick where you want to go next." },
     { q: "Where would you actually go?", sub: "Pick the places you'd book. We only alert you about these. Skip for a starter mix." },
     { q: "When can you travel?", sub: "We only alert you about trips in these windows. Everything else still shows in the app." },
     { q: "Which airlines do you fly?", sub: "Pick yours and Seatdip only shows and sends sales on them. Skip for any airline." },
@@ -61,7 +61,7 @@ export default function Setup() {
     if (!name.trim() || !email.includes("@")) return setNote("Add your first name and email.");
     setBusy(true); setNote("");
     try {
-      const r = await signUp({ flow: "start", name: name.trim(), email: email.trim(), origin: home, nearby_on: "1", school,
+      const r = await signUp({ flow: "start", name: name.trim(), email: email.trim(), origin: home, school,
         dest: dests.filter((d) => d !== home), window: windows, airline: airlines, alert_mode: mode,
         ...(airlines.length && other ? { others_on: "1", others_pct: String(other) } : {}), ...(nonstop ? { nonstop: "1" } : {}) });
       if (!r.ok) { setNote(r.message); setBusy(false); return; }

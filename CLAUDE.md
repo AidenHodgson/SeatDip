@@ -221,8 +221,15 @@ booking API, PKP Intercity, SNCB, Iryo, Trenord, SŽ, PV, Trainline, BlaBlaCar B
   routes had no usable fare, 27 had a handful, and only ATL-EWR had enough. The test code is in git history (6d31dbd).
 - **Deal feeds were checked Dec 24, 2026 and skipped:** The Flight Deal's RSS had 0 Atlanta deals in 400 posts, and Fare Deal
   Alert's Atlanta feed has about one a week, few to watched places. escape.flights has Atlanta deals but no feed.
-- **Seeded routes** (`flightwatch/seeds.py`, Dec 12, 2026): 17 popular destinations, mostly US cities, from the 10
-  busiest US airports plus SFO, and 7 in Latin America from ATL, MIA, JFK, DFW and LAX (Dec 24), checked about every 3 days with one trip length so their route pages have prices. Each run checks 3 of them at most
+- **Atlanta is the only home airport since Dec 27, 2026** (Aiden), so Google searches go to routes people picked. All 6 active
+  users already flew from ATL. `SIGNUP_ORIGINS` in `web/src/data.js` controls sign-up, settings, adding routes and budget
+  watches on the site, app API, chat and connector; the old list is `LATER_ORIGINS`. Seeds are ATL only too. Nearby airports
+  are off by default at sign-up because each one adds a full extra set of routes to check.
+- **Firecrawl was tested Dec 27, 2026** as a paid price source (free plan: 1,000 credits a month). Its Google Flights lookup is 5
+  credits a search and returned a Delta ATL-SFO fare; its deals feed is 20 credits per airport and returned 30 Delta sales from
+  ATL, but only 3 went to watched places. Not wired in. Don't spend its credits without asking Aiden.
+- **Seeded routes** (`flightwatch/seeds.py`, Dec 12, 2026): 17 popular destinations, mostly US cities, and 7 in Latin
+  America (Dec 24), from ATL only since Dec 27, 2026 (before that the 10 busiest US airports plus SFO), checked about every 3 days with one trip length so their route pages have prices. Each run checks 3 of them at most
   (`SEEDS_RESERVED`, `SEEDS_PER_RUN`); they never alert, and `route_state.last_reason = 'seed'`.
   `SEEDS=0` turns them off. Rule Aiden agreed: an airport is fully watched once a real user picks it as home; later,
   route pages with about 20 real human views a week should move up to the faster schedule.

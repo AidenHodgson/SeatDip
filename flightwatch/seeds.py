@@ -12,8 +12,9 @@ Rules:
 import os
 
 # The 10 busiest US airports by passengers (FAA, 2024).
-SEED_ORIGINS = ["ATL", "DFW", "DEN", "ORD", "LAX", "JFK", "CLT", "LAS", "MCO", "MIA",
-                "SFO"]  # San Francisco added Dec 24, 2026
+# Atlanta only since Dec 27, 2026 (Aiden), so Google searches go to routes people picked. The other airports were
+# "DFW", "DEN", "ORD", "LAX", "JFK", "CLT", "LAS", "MCO", "MIA", "SFO".
+SEED_ORIGINS = ["ATL"]
 
 # Destination, nights. Mostly US cities (Aiden wants more US routes), plus the most popular trips abroad.
 SEED_DESTS = [
@@ -23,7 +24,7 @@ SEED_DESTS = [
 ]
 
 # Latin America, only from the airports with the most flights there (Dec 24, 2026)
-LATIN_ORIGINS = ["ATL", "MIA", "JFK", "DFW", "LAX"]
+LATIN_ORIGINS = ["ATL"]  # also "MIA", "JFK", "DFW", "LAX" until Dec 27, 2026
 LATIN_DESTS = [("GUA", 5), ("BOG", 5), ("MDE", 5), ("CTG", 5), ("LIM", 7), ("UIO", 7), ("GIG", 7)]
 
 SEED_HOURS = 72

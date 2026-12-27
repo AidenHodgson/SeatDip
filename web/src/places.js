@@ -2,7 +2,7 @@
 //   /from/ATL   every deal from one airport, nearby airports, cheapest month by region, weekends
 //   /to/LIS     cheapest way there from each home airport, the usual price, best month, weather
 import { bestPerRoute, fareCard, latestRows, sortFares } from "./board.js";
-import { CITY, NEARBY, REGIONS, regionOf } from "./data.js";
+import { CITY, NEARBY, REGIONS, SIGNUP_ORIGINS, regionOf, wrongHome } from "./data.js";
 import { esc, money, page } from "./ui.js";
 import { savedAll } from "./cache.js";
 
@@ -18,7 +18,7 @@ export async function airportPage(env, url, me, origin) {
   const { rows, checkedAt } = await latestRows(env);
   let fares = bestPerRoute(rows.filter((r) => r.origin === origin));
   if (!fares.length) {
-    return page("Airport not found", `<h1>No fares from ${esc(CITY[origin] || origin)} yet</h1><p class="lede">Seatdip checks routes people watch. <a href="/start">Sign up</a> with this as your home airport and it starts right away.</p>`, { status: 404, me });
+    return page("Airport not found", `<h1>No fares from ${esc(CITY[origin] || origin)} yet</h1><p class="lede">Seatdip checks routes people watch. ${SIGNUP_ORIGINS.includes(origin) ? `<a href="/start">Sign up</a> and it starts right away.` : `${esc(wrongHome())}.`}</p>`, { status: 404, me });
   }
   const region = url.searchParams.get("region") || "all";
   const counts = Object.fromEntries(REGIONS.map(([r]) => [r, 0]));

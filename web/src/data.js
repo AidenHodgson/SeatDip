@@ -138,10 +138,14 @@ export const NEARBY = {
 export const NEARBY_SAVINGS = [100, 150, 200, 300];
 
 // Self sign-up limits
-// Home airports people can sign up from. Each one in use adds its own set of routes to
-// every check; past 120 routes the checker takes turns, so this can grow safely.
-export const SIGNUP_ORIGINS = [
-  "ATL", "SAV", "CHS", "CLT", "RDU", "BNA", "MCO", "TPA", "MIA", "IAD", "PHL", "JFK", "BOS",
+// Home airports people can sign up from. Atlanta only since Dec 27, 2026 (Aiden): Google is refusing most price
+// checks, so every search we get goes to routes people picked. To open more later, move codes here from LATER_ORIGINS
+// (and to HOMES in app/src/app/setup.tsx, SEED_ORIGINS in flightwatch/seeds.py).
+export const SIGNUP_ORIGINS = ["ATL"];
+export const homeNames = () => SIGNUP_ORIGINS.map((c) => CITY[c] || c).join(", ");
+export const wrongHome = () => `Seatdip only watches flights from ${homeNames()} right now`;
+export const LATER_ORIGINS = [
+  "SAV", "CHS", "CLT", "RDU", "BNA", "MCO", "TPA", "MIA", "IAD", "PHL", "JFK", "BOS",
   "ORD", "DTW", "MSP", "DFW", "IAH", "AUS", "DEN", "PHX", "LAS", "LAX", "SFO", "SEA",
   // Dec 24, 2026: the rest of the biggest US airports
   "EWR", "LGA", "FLL", "SLC", "SAN", "BWI", "DCA", "HNL", "MDW", "PDX", "MSY", "STL", "MCI", "IND", "PIT", "CVG",

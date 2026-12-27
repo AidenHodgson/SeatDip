@@ -123,7 +123,7 @@ People can join from the home page with a first name and email. They start with 
 
 The website can't send email itself, so it queues the email and starts the **Send emails** workflow right away through a GitHub token stored as the Worker secret `GITHUB_TOKEN` (a fine-grained token limited to this repo with Actions: read and write). Every price check also empties the queue as a backup.
 
-Home airports: the 25 in `SIGNUP_ORIGINS` (web/src/data.js), changeable later in settings, which moves all your routes. Each home airport in use adds its own routes to every check; past 120 unique routes, a check covers them in turns so runs stay around half an hour.
+Home airports: Atlanta only since Dec 27, 2026 (`SIGNUP_ORIGINS` in web/src/data.js; the airports it had before are in `LATER_ORIGINS`). Each home airport in use adds its own routes to every check; past 120 unique routes, a check covers them in turns so runs stay around half an hour.
 
 Limits: 3 sign-ups per IP and 40 total per day, 200 people max, a hidden field that catches bots. You can close sign-ups from the admin page.
 

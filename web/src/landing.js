@@ -1,7 +1,7 @@
 // Public pages: landing, deals, how it works. Browsing never needs an account.
 import { bestPerRoute, fareCard, latestRows, sortFares, splitByAirline } from "./board.js";
 import { nonstopRows } from "./checks.js";
-import { AIRLINES, AIRLINE_CODES, CITY, DEFAULT_ROUTES, PACKS, REGIONS, SIGNUP_ORIGINS, airlineName } from "./data.js";
+import { AIRLINES, AIRLINE_CODES, CITY, DEFAULT_ROUTES, PACKS, REGIONS, SIGNUP_ORIGINS, airlineName, homeNames } from "./data.js";
 import { ago, esc, money, page } from "./ui.js";
 
 async function liveData(env) {
@@ -54,7 +54,7 @@ export async function landingPage(env, url, me) {
     ${me ? `<div class="note row between"><span>Welcome back, ${esc(me.name)}.</span><a href="/u/${me.token}">Go to your page &rsaquo;</a></div>` : ""}
     <section class="hero hero-grid">
       <div>
-        <div class="eyebrow">Free flight sale alerts &middot; ${SIGNUP_ORIGINS.length} home airports</div>
+        <div class="eyebrow">Free flight sale alerts &middot; ${SIGNUP_ORIGINS.length === 1 ? `From ${esc(homeNames())}` : `${SIGNUP_ORIGINS.length} home airports`}</div>
         <h1 class="display">Catch the big flight sales without hunting for them.</h1>
         <p class="lede big">Seatdip checks Google Flights every few hours across ${fares.length} routes and months of dates, and compares every fare to its normal price. Browse it all free, no account needed. Sign up only if you want an email when a sale hits.</p>
         <div class="row"><a class="btn big" href="/deals">See today's deals</a><a class="btn big ghost" href="#signup">Get free alerts</a></div>
@@ -295,7 +295,7 @@ export async function aboutPage(env, me) {
       <details><summary>How is this different from paid deal services?</summary><p>Services like Thrifty Traveler have people hunting deals, including points and mistake fares, for a yearly fee. Seatdip is automatic and free. It watches set routes and uses Google's price data, and it won't catch award (points) deals.</p></details>
       <details><summary>Do I book through Seatdip?</summary><p>No. Links open Google Flights for those exact dates, and you book directly with the airline.</p></details>
       <details><summary>How fresh are the prices?</summary><p>Routes people watch are checked about twice a day, and other popular routes every few days. Sale fares can disappear within hours, so check soon when you see one.</p></details>
-      <details><summary>Which home airports work?</summary><p>${SIGNUP_ORIGINS.length} so far: ${SIGNUP_ORIGINS.map((c) => esc(CITY[c] || c)).join(", ")}. Pick yours when you sign up, and change it anytime in your settings.</p></details>
+      <details><summary>Which home airports work?</summary><p>${SIGNUP_ORIGINS.length === 1 ? `Just ${esc(homeNames())} for now. You pick where you want to go.` : `${SIGNUP_ORIGINS.length} so far: ${esc(homeNames())}. Pick yours when you sign up, and change it anytime in your settings.`}</p></details>
       <details><summary>How do I stop the emails?</summary><p>Every email links to your page, where you can pause alerts or remove routes.</p></details>
     </div>
     ${me ? "" : `<div class="card" style="margin-top:28px;text-align:center"><b>Ready for sale alerts?</b>

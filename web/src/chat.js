@@ -7,7 +7,7 @@
 // messages (default 40). Prices per million tokens: CHAT_IN_PER_M / CHAT_OUT_PER_M (defaults are
 // Haiku 5.5: $0.10 in, $0.50 out for prompts under 100K tokens; ours are far smaller).
 import { latestRows, bestPerRoute } from "./board.js";
-import { AIRLINE_CODES, CITY, DEFAULT_ORIGIN, MAX_ROUTES, REGIONS, airlineName, regionOf } from "./data.js";
+import { AIRLINE_CODES, CITY, DEFAULT_ORIGIN, MAX_ROUTES, REGIONS, SIGNUP_ORIGINS, airlineName, regionOf, wrongHome } from "./data.js";
 import { SCHOOLS, breaksFor } from "./schools.js";
 import { esc, page } from "./ui.js";
 
@@ -139,6 +139,7 @@ async function runTool(env, me, name, input) {
   }
   if (name === "add_routes") {
     const o = up(input.origin) || home;
+    if (!SIGNUP_ORIGINS.includes(o)) return { added: [], note: wrongHome() };
     const lo = Math.max(1, Math.min(30, Math.round(num(input.min_nights, 5)))), hi = Math.max(lo, Math.min(30, Math.round(num(input.max_nights, 10))));
     const { results: mine } = await env.DB.prepare("SELECT origin, destination FROM watches WHERE user_id = ?").bind(me.id).all();
     const have = new Set(mine.map((x) => `${x.origin}-${x.destination}`));
@@ -159,6 +160,7 @@ async function runTool(env, me, name, input) {
     return { airlines: picked.map(airlineName), mode: input.mode === "only" ? "only" : "prefer" };
   }
   if (name === "add_budget_watch") {
+    if (!SIGNUP_ORIGINS.includes(up(input.origin) || home)) return { ok: false, note: wrongHome() };
     const max = Math.round(num(input.max_price, 0));
     if (max < 50 || max > 5000) return { error: "Budget must be between $50 and $5,000" };
     const region = REGIONS.some(([r]) => r === input.region) && input.region !== "all" ? input.region : "any";

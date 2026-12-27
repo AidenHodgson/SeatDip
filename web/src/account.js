@@ -8,7 +8,7 @@ import { nonstopRows } from "./checks.js";
 import { bestPerRoute, fareCard, latestRows, sortFares, mineNote } from "./board.js";
 import {
   AIRLINES, AIRLINE_CODES, AIRPORTS, CABINS, CABIN_NAMES, CITY, DEFAULT_ORIGIN, DEFAULT_ROUTES,
-  ALERT_MODES, ALERT_MODE_KEYS, MAX_ROUTES, NEARBY, NEARBY_SAVINGS, OTHER_PCTS, PACKS, REGIONS, SIGNUP_ORIGINS, WINDOWS,
+  ALERT_MODES, ALERT_MODE_KEYS, MAX_ROUTES, NEARBY, NEARBY_SAVINGS, OTHER_PCTS, PACKS, REGIONS, SIGNUP_ORIGINS, WINDOWS, wrongHome,
   airlineName, cleanWindows, findAirport, findAirports, regionOf, searchText, windowFits,
 } from "./data.js";
 import { HOLIDAYS, SCHOOLS, addDays, breaksFor, isoToday, schoolSelect } from "./schools.js";
@@ -741,6 +741,7 @@ export async function userAction(env, user, action, form) {
     const max = parseInt(form.get("max"), 10);
     const region = REGIONS.some(([r]) => r === form.get("region")) && form.get("region") !== "all" ? String(form.get("region")) : "any";
     if (!o) return "Use a 3-letter airport code, like ATL";
+    if (!SIGNUP_ORIGINS.includes(o)) return wrongHome();
     if (!(max >= 50 && max <= 5000)) return "Pick a budget between $50 and $5,000";
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM budget_watches WHERE user_id = ?").bind(user.id).first();
     if (n.n >= 5) return "That's 5 budget watches, the limit";
@@ -764,6 +765,7 @@ export async function userAction(env, user, action, form) {
   if (action === "home") {
     const to = String(form.get("origin") || "").toUpperCase();
     if (!/^[A-Z]{3}$/.test(to)) return "Pick an airport";
+    if (!SIGNUP_ORIGINS.includes(to)) return wrongHome();
     const { results: ws } = await env.DB.prepare("SELECT id, origin, destination FROM watches WHERE user_id = ?").bind(user.id).all();
     const counts = {};
     for (const w of ws) counts[w.origin] = (counts[w.origin] || 0) + 1;
@@ -820,6 +822,7 @@ export async function userAction(env, user, action, form) {
     const origin = findAirport(form.get("origin"));
     const { codes: dests, missed } = findAirports(form.get("destinations"));
     if (!origin) return "Couldn't find your home airport. Try its 3-letter code, like ATL";
+    if (!SIGNUP_ORIGINS.includes(origin)) return wrongHome();
     if (dests.length === 0) return missed.length ? `Couldn't find ${missed[0].slice(0, 40)}. Try the 3-letter airport code` : "Type a city or airport code, like Rome or FCO";
     const o = readOptions(form);
     const have = new Set(mine.map((w) => `${w.origin}-${w.destination}`));
